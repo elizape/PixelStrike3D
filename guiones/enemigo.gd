@@ -24,6 +24,7 @@ var _t_disparo := 0.0
 var _carga := -1.0                      # s que faltan para que salga el tiro
 var _t_contacto := 0.0
 var _lado := 1.0
+var _sin_ver := 0.0                      # s sin ver al jugador
 var _t_lado := 0.0
 var _distancia := 10.0                  # a la que se planta un Raptor
 var _embestida := Vector3.ZERO
@@ -325,6 +326,9 @@ func _rodear(rumbo: Vector3) -> Vector3:
 		_guia = Vector3.ZERO if _ve_al_jugador() else juego.rumbo_a(global_position, juego.jugador.global_position)
 	if _guia != Vector3.ZERO:
 		return _guia
+	_sin_ver = 0.0 if _ve_al_jugador() else _sin_ver + get_physics_process_delta_time()
+	if _sin_ver > 2.0:                        # algo lo tapa y no hay camino calculado: lo bordea, un rato por cada lado
+		rumbo = rumbo.rotated(Vector3.UP, 1.2 if fmod(_sin_ver, 10.0) < 6.0 else -1.2)
 	if rumbo.length() < 0.1:
 		return rumbo
 	var espacio := get_world_3d().direct_space_state
