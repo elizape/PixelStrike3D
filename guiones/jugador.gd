@@ -1,0 +1,200 @@
+class_name Jugador
+extends CharacterBody3D
+## Byte Hunter en tercera persona.
+
+var juego: Juego
+var vida := Ajustes.VIDA
+var energia := Ajustes.ENERGIA_MAX - Ajustes.ENERGIA_OLEADA
+var esquivando := 0.0
+var espera_esquive := 0.0
+var efectos := {}                      # power up -> segundos que quedan
+var giro := 0.0                        # hacia dónde mira la cámara
+var altura := -0.12
+var bot := Callable()                  # los tests manejan al jugador con esto
+
+var modelo := Modelo.new("byte")
+var camara := Camera3D.new()
+var _brazo := SpringArm3D.new()
+var _hombro := 0.75                    # corrimiento de la cámara a la derecha
+var _enfriamiento := 0.0
+var _combate := 0.0                    # s que sigue mirando al frente después de tirar
+var _dir_esquive := Vector3.ZERO
+var _temblor := 0.0
+var _temblor_total := 1.0
+var _fuerza := 0.0
+
+
+func _ready() -> void:
+	collision_layer = Bala.JUGADOR
+	collision_mask = Bala.MUNDO
+	var forma := CollisionShape3D.new()
+	forma.shape = CapsuleShape3D.new()
+	forma.shape.radius = 0.42
+	forma.shape.height = 1.9
+	forma.position.y = 0.95
+	add_child(forma)
+	add_child(modelo)
+	_brazo.top_level = true
+	_brazo.collision_mask = Bala.MUNDO
+	_brazo.spring_length = Ajustes.CAMARA_DISTANCIA
+	_brazo.shape = SphereShape3D.new()
+	_brazo.shape.radius = 0.2
+	_brazo.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(_brazo)
+	_brazo.add_child(camara)
+	camara.fov = Ajustes.CAMPO_VISUAL
+	camara.current = true
+	var relleno := DirectionalLight3D.new()      # para que los colores de las tropas no se pierdan en la noche
+	relleno.light_cull_mask = Modelo.CAPA
+	relleno.light_energy = 0.75
+	relleno.light_color = Color("ffe9dc")
+	relleno.rotation.x = -0.35
+	camara.add_child(relleno)
+	_ubicar_camara(1.0)
+
+
+func _unhandled_input(evento: InputEvent) -> void:
+	if evento is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var s := Ajustes.SENSIBILIDAD * camara.fov / Ajustes.CAMPO_VISUAL
+		giro -= evento.relative.x * s
+		altura = clampf(altura - evento.relative.y * s, -1.1, 0.8)
+
+
+func _mando() -> Dictionary:
+	if bot.is_valid():
+		return bot.call()
+	return {mover = Input.get_vector("izquierda", "derecha", "adelante", "atras"),
+		disparar = Input.is_action_pressed("disparar"), apuntar = Input.is_action_pressed("apuntar"),
+		esquivar = Input.is_action_just_pressed("esquivar"), especial = Input.is_action_just_pressed("especial")}
+
+
+func _physics_process(dt: float) -> void:
+	var m := _mando()
+	_enfriamiento -= dt
+	_combate -= dt
+	espera_esquive = maxf(0.0, espera_esquive - dt)
+	for clave: String in efectos.keys():
+		efectos[clave] -= dt
+		if efectos[clave] <= 0.0:
+			efectos.erase(clave)
+	var hacia := Vector3(m.mover.x, 0, m.mover.y).rotated(Vector3.UP, giro)
+	if m.esquivar and espera_esquive <= 0.0:
+		esquivando = Ajustes.ESQUIVE_DURACION
+		espera_esquive = Ajustes.ESQUIVE_ESPERA
+		_dir_esquive = hacia.normalized() if hacia.length() > 0.1 else Vector3.FORWARD.rotated(Vector3.UP, giro)
+		juego.sonido.sonar(["esquive"], -8.0, 1.3)
+	var plano: Vector3
+	if esquivando > 0.0:
+		esquivando -= dt
+		plano = _dir_esquive * Ajustes.ESQUIVE_VELOCIDAD
+		modelo.rotation.y = atan2(-_dir_esquive.x, -_dir_esquive.z)
+		modelo.eje.rotation.x = -TAU * (1.0 - maxf(0.0, esquivando) / Ajustes.ESQUIVE_DURACION)
+	else:
+		modelo.eje.rotation.x = 0.0
+		var tope := Ajustes.VELOCIDAD_APUNTANDO if m.apuntar else Ajustes.VELOCIDAD
+		plano = Vector3(velocity.x, 0, velocity.z).move_toward(hacia * tope, dt * 60.0)
+		if m.especial and energia >= Ajustes.ENERGIA_MAX:
+			_tiro_strike()
+		elif m.disparar and _enfriamiento <= 0.0:
+			_disparar()
+		if m.apuntar or _combate > 0.0:
+			modelo.rotation.y = lerp_angle(modelo.rotation.y, giro, minf(1.0, dt * 22.0))
+		elif hacia.length() > 0.1:
+			modelo.rotation.y = lerp_angle(modelo.rotation.y, atan2(-hacia.x, -hacia.z), minf(1.0, dt * 12.0))
+	velocity = Vector3(plano.x, velocity.y - 25.0 * dt, plano.z)
+	move_and_slide()
+	modelo.inclinacion = lerpf(modelo.inclinacion, altura if m.apuntar or _combate > 0.0 else 0.0, minf(1.0, dt * 14.0))
+	modelo.animar(dt, Vector2(velocity.x, velocity.z).length(), Ajustes.VELOCIDAD)
+	_apuntar_camara(m.apuntar, dt)
+
+
+func _process(dt: float) -> void:
+	_ubicar_camara(1.0 - exp(-38.0 * dt))
+	if _temblor > 0.0:                    # sacude la cámara, no la interfaz
+		_temblor -= dt
+		var a := _fuerza * maxf(0.0, _temblor) / _temblor_total
+		camara.h_offset = randf_range(-a, a)
+		camara.v_offset = randf_range(-a, a)
+
+
+func _ubicar_camara(cuanto: float) -> void:
+	_brazo.rotation = Vector3(altura, giro, 0)
+	var hombro := get_global_transform_interpolated().origin + Vector3(0, 1.85, 0) + Vector3.RIGHT.rotated(Vector3.UP, giro) * _hombro
+	_brazo.global_position = _brazo.global_position.lerp(hombro, cuanto)
+
+
+func _apuntar_camara(apunta: bool, dt: float) -> void:
+	var k := minf(1.0, dt * 12.0)
+	_brazo.spring_length = lerpf(_brazo.spring_length, Ajustes.CAMARA_APUNTANDO if apunta else Ajustes.CAMARA_DISTANCIA, k)
+	_hombro = lerpf(_hombro, 0.95 if apunta else 0.75, k)
+	camara.fov = lerpf(camara.fov, Ajustes.CAMPO_APUNTANDO if apunta else Ajustes.CAMPO_VISUAL, k)
+
+
+# ============================================================================
+# Combate
+# ============================================================================
+## Punto del mundo que está justo debajo de la mira.
+func punto_apuntado() -> Vector3:
+	var frente := -camara.global_basis.z
+	var desde := camara.global_position + frente * (_brazo.get_hit_length() + 0.6)
+	var rayo := PhysicsRayQueryParameters3D.create(desde, desde + frente * 120.0, Bala.MUNDO | Bala.ENEMIGOS)
+	var choque := get_world_3d().direct_space_state.intersect_ray(rayo)
+	return choque.position if choque else desde + frente * 120.0
+
+
+func _salida() -> Array:
+	var pecho := global_position + Vector3(0, 1.3, 0)
+	var rumbo := (punto_apuntado() - pecho).normalized()
+	return [pecho, rumbo]
+
+
+func _disparar() -> void:
+	_enfriamiento = Ajustes.CADENCIA * (0.4 if efectos.has("cadencia") else 1.0)
+	_combate = 1.2
+	var s := _salida()
+	Bala.crear(juego, s[0], s[1] * Ajustes.VELOCIDAD_BALA, Ajustes.DANIO * (2.0 if efectos.has("danio") else 1.0), true, "fusil")
+	Efectos.fogonazo(juego.mundo, s[0] + s[1] * 0.9, Color("ffb52e"))
+	modelo.retroceso = 1.0
+	altura = minf(0.8, altura + 0.004)
+	juego.sonido.sonar(["rifle_1", "rifle_4", "rifle_5"], -11.0)
+
+
+func _tiro_strike() -> void:
+	energia = 0.0
+	_combate = 1.2
+	_enfriamiento = 0.4
+	var s := _salida()
+	Bala.crear(juego, s[0], s[1] * 45.0, Ajustes.DANIO_ESPECIAL, true, "strike")
+	Efectos.fogonazo(juego.mundo, s[0] + s[1], Color("6af0ff"))
+	modelo.retroceso = 1.5
+	sacudir(14.0)
+	juego.sonido.sonar(["especial"], -6.0, 1.4)
+
+
+func recibir_danio(cantidad: float, desde: Vector3) -> void:
+	if vida <= 0.0 or esquivando > 0.0 or efectos.has("defensa"):
+		return
+	var antes := vida
+	vida = maxf(0.0, vida - cantidad)
+	modelo.destello()
+	sacudir(cantidad)
+	juego.golpe_recibido(desde)
+	if antes > Ajustes.VIDA_CRITICA and vida <= Ajustes.VIDA_CRITICA and vida > 0.0:
+		juego.sonido.sonar(["latido"], 0.0)
+	if vida <= 0.0:
+		Efectos.estallar(juego.mundo, global_position + Vector3.UP, Color8(60, 140, 255), 40, 8.0, 0.18, 1.2)
+		modelo.visible = false
+		set_physics_process(false)
+		collision_layer = 0
+		juego.derrota()
+
+
+func esquive_perfecto() -> void:
+	energia = minf(Ajustes.ENERGIA_MAX, energia + Ajustes.ENERGIA_ESQUIVE)
+	juego.hud.avisar("¡Esquive perfecto!", Color("82f0ff"))
+
+
+func sacudir(danio: float) -> void:
+	_fuerza = clampf(danio * 0.012, 0.05, 0.22)
+	_temblor_total = minf(0.45, 0.15 + 0.01 * danio)
+	_temblor = _temblor_total
