@@ -1,6 +1,6 @@
 class_name Hud
 extends Control
-## Interfaz con el mismo estilo que hud.py: paneles de neón, retrato y barras.
+## Interfaz común, con el estilo de hud.py: paneles de neón, retrato y barras.
 
 const CIAN := Color8(40, 205, 205)
 const FONDO := Color8(4, 20, 28, 225)
@@ -12,8 +12,6 @@ const ENERGIA := Color8(130, 240, 255)
 var juego: Juego
 var t_estado := 0.0
 var _fuente: Font = load("res://imagenes/fuente.ttf")
-var _titulo: Texture2D = load("res://imagenes/titulo.png")
-var _byte: Texture2D = load("res://imagenes/byte_hunter.png")
 var _iconos := {}
 var _avisos: Array = []                # [texto, color, s que quedan]
 var _cartel: Array = []
@@ -70,9 +68,6 @@ func golpe(desde: Vector3) -> void:
 # ============================================================================
 func _draw() -> void:
 	var medio := size / 2.0
-	if juego.estado == Juego.INICIO:
-		_dibujar_inicio(medio)
-		return
 	if _golpe > 0.0:
 		_dibujar_golpe(medio)
 	_panel_jugador()
@@ -83,62 +78,67 @@ func _draw() -> void:
 	if juego.estado == Juego.JUGANDO:
 		_mira(medio)
 		_flechas(medio)
+	_del_modo(medio)
 	if _cartel and juego.estado == Juego.JUGANDO:
 		_texto(_cartel[0], 64, DORADO, Vector2(medio.x, 250))
 		_texto(_cartel[1], 26, Color.WHITE, Vector2(medio.x, 300))
-	if juego.estado == Juego.PAUSA:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0.04, 0.06, 0.6))
-		_panel(Rect2(medio - Vector2(330, 170), Vector2(660, 340)), CIAN)
-		_texto("PAUSA", 60, DORADO, medio + Vector2(0, -80))
-		_texto("Enter o clic: continuar", 28, Color.WHITE, medio + Vector2(0, 0))
-		_texto("R: reiniciar", 28, Color.WHITE, medio + Vector2(0, 50))
-		_texto("Oleada %d   -   %d bajas" % [juego.oleada, juego.bajas], 22, ENERGIA, medio + Vector2(0, 115))
-	elif juego.estado == Juego.DERROTA:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.12, 0.0, 0.02, minf(0.6, t_estado)))
-		_texto("HAS MUERTO", 90, Color8(226, 40, 48), medio + Vector2(0, -70))
-		_texto("Llegaste a la oleada %d  -  %d bajas  -  %d XP" % [juego.oleada, juego.bajas, juego.xp], 30, DORADO, medio)
-		if juego.oleada > juego.record_previo:
-			_texto("¡NUEVO RÉCORD!", 34, ENERGIA, medio + Vector2(0, 55))
-		if fmod(_t, 1.0) < 0.65:
-			_texto("Enter o R: volver a intentar", 26, Color.WHITE, medio + Vector2(0, 120))
+	match juego.estado:
+		Juego.PAUSA:
+			_velo(0.6)
+			_panel(Rect2(medio - Vector2(330, 190), Vector2(660, 380)), CIAN)
+			_texto("PAUSA", 60, DORADO, medio + Vector2(0, -100))
+			_texto("Enter o clic: continuar", 28, Color.WHITE, medio + Vector2(0, -20))
+			_texto(_texto_reintentar(), 28, Color.WHITE, medio + Vector2(0, 30))
+			_texto("T: volver al menú", 28, Color.WHITE, medio + Vector2(0, 80))
+			_texto(_resumen(), 22, ENERGIA, medio + Vector2(0, 145))
+		Juego.DERROTA:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.12, 0.0, 0.02, minf(0.6, t_estado)))
+			_texto("HAS MUERTO", 90, Color8(226, 40, 48), medio + Vector2(0, -70))
+			_texto(_resumen(), 30, DORADO, medio)
+			_dibujar_derrota(medio)
+			if fmod(_t, 1.0) < 0.65:
+				_texto("Enter o R: volver a intentar     T: menú", 26, Color.WHITE, medio + Vector2(0, 120))
 
 
-func _dibujar_inicio(medio: Vector2) -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0.05, 0.07, 0.5))
-	var tam := _titulo.get_size() * 1.5
-	draw_texture_rect(_titulo, Rect2(Vector2(medio.x - tam.x / 2, 120), tam), false)
-	_texto("3D  -  PROTOTIPO", 30, ENERGIA, Vector2(medio.x, 300))
-	_panel(Rect2(medio.x - 400, 350, 800, 330), CIAN)
-	var filas := [["W A S D", "moverse"], ["Mouse", "mirar"], ["Clic izquierdo o P", "disparar"], ["Clic derecho", "apuntar"],
-		["Espacio", "esquivar"], ["E", "Tiro Strike, con la energía llena"], ["M o Esc / F11", "pausa / pantalla completa"]]
-	for i in filas.size():
-		_texto(filas[i][0], 24, DORADO, Vector2(medio.x - 360, 398 + i * 41), HORIZONTAL_ALIGNMENT_LEFT)
-		_texto(filas[i][1], 24, Color.WHITE, Vector2(medio.x - 60, 398 + i * 41), HORIZONTAL_ALIGNMENT_LEFT)
-	if fmod(_t, 1.0) < 0.65:
-		_texto("Enter o clic para empezar", 34, Color.WHITE, Vector2(medio.x, 760))
-	if juego.record > 0:
-		_texto("Récord: oleada %d" % juego.record, 22, ENERGIA, Vector2(medio.x, 810))
+## Lo propio de cada modo, en hud_arcade.gd y hud_historia.gd.
+func _del_modo(_medio: Vector2) -> void:
+	pass
+
+
+func _dibujar_derrota(_medio: Vector2) -> void:
+	pass
+
+
+func _resumen() -> String:
+	return "%d bajas  -  %d XP" % [juego.bajas, juego.xp]
+
+
+func _texto_reintentar() -> String:
+	return "R: reiniciar"
+
+
+func _velo(alfa: float) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0.04, 0.06, alfa))
 
 
 func _panel_jugador() -> void:
 	var j := juego.jugador
 	_panel(Rect2(12, 8, 520, 138), CIAN)
-	draw_rect(Rect2(29, 25, 104, 104), Color8(6, 44, 54))
-	draw_texture_rect_region(_byte, Rect2(30, 26, 102, 102), Rect2(0, 0, 112, 112))
-	_marco(Rect2(26, 22, 110, 110), Color8(90, 170, 255))
-	_texto("BYTE HUNTER", 20, Color8(90, 170, 255), Vector2(152, 40), HORIZONTAL_ALIGNMENT_LEFT)
-	_texto("%d/%d" % [ceili(j.vida), int(Ajustes.VIDA)], 20, Color.WHITE, Vector2(514, 40), HORIZONTAL_ALIGNMENT_RIGHT)
+	_cara(j.clave, Rect2(26, 22, 110, 110))
+	_texto(j.datos.nombre, 20, j.datos.color, Vector2(152, 40), HORIZONTAL_ALIGNMENT_LEFT)
+	_texto("%d/%d" % [ceili(j.vida), int(j.vida_max)], 20, Color.WHITE, Vector2(514, 40), HORIZONTAL_ALIGNMENT_RIGHT)
 	var critica := j.vida <= Ajustes.VIDA_CRITICA and fmod(_t, 0.4) < 0.2
 	draw_rect(Rect2(152, 50, 362, 22), VACIO)
-	draw_rect(Rect2(155, 53, 356 * j.vida / Ajustes.VIDA, 16), Color8(255, 122, 116) if critica else Color8(226, 40, 48))
-	draw_rect(Rect2(155, 53, 356 * j.vida / Ajustes.VIDA, 3), Color8(255, 122, 116))
-	for i in range(1, 10):
-		draw_rect(Rect2(154 + 35.6 * i, 53, 2, 16), VACIO)
+	draw_rect(Rect2(155, 53, 356 * j.vida / j.vida_max, 16), Color8(255, 122, 116) if critica else Color8(226, 40, 48))
+	draw_rect(Rect2(155, 53, 356 * j.vida / j.vida_max, 3), Color8(255, 122, 116))
+	var partes := int(j.vida_max / 10.0)
+	for i in range(1, partes):
+		draw_rect(Rect2(154 + 356.0 / partes * i, 53, 2, 16), VACIO)
 	var llena := j.energia >= Ajustes.ENERGIA_MAX
 	draw_rect(Rect2(152, 78, 362, 18), VACIO)
 	draw_rect(Rect2(155, 81, 356 * j.energia / Ajustes.ENERGIA_MAX, 12),
 		Color.WHITE if llena and fmod(_t, 0.34) < 0.17 else ENERGIA if llena else CIAN)
-	_texto("E: TIRO STRIKE", 17, ENERGIA if llena else GRIS, Vector2(152, 122), HORIZONTAL_ALIGNMENT_LEFT)
+	_texto("E: " + j.datos.especial, 17, ENERGIA if llena else GRIS, Vector2(152, 122), HORIZONTAL_ALIGNMENT_LEFT)
 	var listo := 1.0 - j.espera_esquive / Ajustes.ESQUIVE_ESPERA
 	draw_rect(Rect2(352, 104, 162, 6), VACIO)
 	draw_rect(Rect2(352, 104, 162 * listo, 6), Color8(140, 255, 150))
@@ -154,10 +154,6 @@ func _panel_powerups() -> void:
 		var se_ve := resta > 3.0 or (resta > 0.0 and fmod(resta, 0.4) < 0.2)
 		draw_texture_rect(_iconos[clave], Rect2(x + 24 + i * 92, 18, 62, 62), false, Color.WHITE if se_ve else Color(0.6, 0.68, 0.75, 0.6))
 		i += 1
-	_texto("OLEADA %d" % juego.oleada, 28, DORADO, Vector2(x + 146, 126))
-	_texto("Récord: %d" % juego.record, 18, Color.WHITE, Vector2(x + 146, 154))
-	if juego.quedan() > 0:
-		_texto("Quedan: %d" % juego.quedan(), 18, Color.WHITE, Vector2(x + 146, 180))
 
 
 func _mira(c: Vector2) -> void:
@@ -197,6 +193,15 @@ func _dibujar_golpe(c: Vector2) -> void:
 		draw_rect(Rect2(Vector2.ONE * i * 16.0, size - Vector2.ONE * i * 32.0), Color(0.9, 0.05, 0.08, a * (0.42 - i * 0.08)), false, 16.0)
 	var ang := _direccion(_desde).angle()
 	draw_arc(c, 150.0, ang - 0.4, ang + 0.4, 12, Color(1.0, 0.2, 0.15, a), 12.0)
+
+
+## Retrato con marco. Los que no tienen dibujo propio salen con la foto de su modelo vóxel (retratos.gd).
+func _cara(quien: String, r: Rect2) -> void:
+	draw_rect(r.grow(-3), Color8(6, 44, 54))
+	var foto := Retratos.de(quien)
+	if not foto.is_empty():
+		draw_texture_rect_region(foto[0], r.grow(-4), foto[1])
+	_marco(r, Retratos.color(quien))
 
 
 func _panel(r: Rect2, color: Color) -> void:

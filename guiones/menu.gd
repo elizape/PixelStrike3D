@@ -1,0 +1,200 @@
+class_name Menu
+extends Node3D
+## Menú principal, con el cruce de Nova Baires de fondo y el personaje elegido adelante.
+
+const PERSONAJES := ["byte", "jade", "bellum", "ferox"]
+const CONTROLES := [["W A S D", "moverse"], ["Mouse", "mirar"], ["Clic izquierdo o P", "disparar"], ["Clic derecho", "apuntar"],
+	["Espacio", "esquivar"], ["E", "usar lo que está cerca / habilidad especial"], ["M o Esc", "pausa"], ["F11", "pantalla completa"]]
+
+var principal: Principal
+var pagina := "inicio"
+var indice := 0
+var elegido := 0
+var _t := 0.0
+var _camara := Camera3D.new()
+var _modelo: Modelo
+var _lienzo: Lienzo
+
+
+func _ready() -> void:
+	add_child(Calle.new())
+	_camara.fov = 45
+	add_child(_camara)
+	_camara.current = true
+	var sonido := Sonido.new()
+	sonido.musica_inicial = "musica_menu"
+	add_child(sonido)
+	sonido.name = "Sonido"
+	var capa := CanvasLayer.new()
+	add_child(capa)
+	_lienzo = Lienzo.new()
+	_lienzo.menu = self
+	capa.add_child(_lienzo)
+	_poner_modelo()
+
+
+func _poner_modelo() -> void:
+	if _modelo:
+		_modelo.queue_free()
+	_modelo = Modelo.new(PERSONAJES[elegido])
+	add_child(_modelo)
+
+
+func opciones() -> Array:
+	match pagina:
+		"inicio": return ["MODO HISTORIA", "MODO ARCADE", "CONTROLES", "SALIR"]
+		"historia":
+			var g := Historia.guardado()
+			if g.capitulo == 1 and g.tramo > 0:
+				return ["CONTINUAR", "EMPEZAR DE NUEVO", "VOLVER"]
+			return ["CAPÍTULO 1: PRIMER CONTACTO", "VOLVER"]
+	return []
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	_modelo.animar(dt, 0.0, 1.0)
+	_modelo.rotation.y = PI + 0.35 + sin(_t * 0.5) * 0.35
+	var lugar := Vector3(1.5, 1.35, 5.4) if pagina == "personajes" else Vector3(-1.5, 1.4, 5.8)
+	_camara.position = _camara.position.lerp(lugar, 1.0 - exp(-5.0 * dt)) if _t > 0.1 else lugar
+	_camara.rotation = Vector3(-0.03, 0, 0)
+
+
+func _input(evento: InputEvent) -> void:
+	if evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT:
+		if pagina == "controles":
+			_ir("inicio")
+		elif pagina == "personajes":
+			var x := _lienzo.get_local_mouse_position().x / _lienzo.size.x
+			if x < 0.3:
+				_girar(-1)
+			elif x > 0.7:
+				_girar(1)
+			else:
+				_elegir()
+		elif _lienzo.apuntado() >= 0:
+			indice = _lienzo.apuntado()
+			_elegir()
+		return
+	if evento is InputEventMouseMotion:
+		var sobre := _lienzo.apuntado()
+		if sobre >= 0:
+			indice = sobre
+	elif evento.is_action_pressed("ui_accept"):
+		_elegir()
+	elif evento.is_action_pressed("pausa") and pagina != "inicio":
+		_ir("inicio")
+	elif pagina == "personajes":
+		if evento.is_action_pressed("izquierda") or evento.is_action_pressed("ui_left"):
+			_girar(-1)
+		elif evento.is_action_pressed("derecha") or evento.is_action_pressed("ui_right"):
+			_girar(1)
+	elif opciones():
+		if evento.is_action_pressed("adelante") or evento.is_action_pressed("arriba"):
+			indice = posmod(indice - 1, opciones().size())
+		elif evento.is_action_pressed("atras") or evento.is_action_pressed("abajo"):
+			indice = posmod(indice + 1, opciones().size())
+
+
+func _girar(paso: int) -> void:
+	elegido = posmod(elegido + paso, PERSONAJES.size())
+	_poner_modelo()
+	$Sonido.sonar(["clic"])
+
+
+func _ir(a: String) -> void:
+	pagina = a
+	indice = 0
+	if a != "personajes" and elegido != 0:
+		elegido = 0
+		_poner_modelo()
+
+
+func _elegir() -> void:
+	$Sonido.sonar(["clic"])
+	# El cambio de modo se difiere: este menú se borra
+	match pagina:
+		"inicio":
+			match indice:
+				0: _ir("historia")
+				1: _ir("personajes")
+				2: _ir("controles")
+				3: get_tree().quit()
+		"historia":
+			var op: String = opciones()[indice]
+			if op == "CONTINUAR":
+				principal.jugar_historia.call_deferred(Historia.guardado().tramo, false)
+			elif op == "VOLVER":
+				_ir("inicio")
+			else:
+				principal.jugar_historia.call_deferred(0, true)
+		"personajes":
+			principal.jugar_arcade.call_deferred(PERSONAJES[elegido])
+		"controles":
+			_ir("inicio")
+
+
+class Lienzo extends Hud:
+	var menu: Menu
+	var _titulo: Texture2D = load("res://imagenes/titulo.png")
+
+	func _process(dt: float) -> void:
+		_t += dt
+		queue_redraw()
+
+	func _caja(i: int) -> Rect2:
+		return Rect2(110, 370 + i * 78, 620, 62)
+
+	func apuntado() -> int:
+		for i in menu.opciones().size():
+			if _caja(i).has_point(get_local_mouse_position()):
+				return i
+		return -1
+
+	func _draw() -> void:
+		var tam := _titulo.get_size() * 1.2
+		draw_texture_rect(_titulo, Rect2(Vector2(110, 110), tam), false)
+		_texto("3D", 60, ENERGIA, Vector2(110, 270), HORIZONTAL_ALIGNMENT_LEFT)
+		if menu.pagina == "personajes":
+			_dibujar_personaje()
+			return
+		if menu.pagina == "controles":
+			_panel(Rect2(100, 330, 860, 430), CIAN)
+			for i in CONTROLES.size():
+				_texto(CONTROLES[i][0], 23, DORADO, Vector2(135, 385 + i * 47), HORIZONTAL_ALIGNMENT_LEFT)
+				_texto(CONTROLES[i][1], 23, Color.WHITE, Vector2(420, 385 + i * 47), HORIZONTAL_ALIGNMENT_LEFT)
+			_texto("Enter: volver", 22, ENERGIA, Vector2(110, 810), HORIZONTAL_ALIGNMENT_LEFT)
+			return
+		var ops := menu.opciones()
+		for i in ops.size():
+			var r := _caja(i)
+			var este: bool = i == menu.indice
+			draw_rect(r.grow(-6), Color(FONDO, 0.9 if este else 0.55))
+			if este:
+				_marco(r, DORADO)
+			_texto(ops[i], 28, DORADO if este else Color.WHITE, r.position + Vector2(28, 41), HORIZONTAL_ALIGNMENT_LEFT)
+		_texto("W / S o mouse para elegir, Enter o clic para entrar", 18, GRIS, Vector2(110, 800), HORIZONTAL_ALIGNMENT_LEFT)
+
+	func _dibujar_personaje() -> void:
+		var d: Dictionary = Ajustes.PERSONAJES[PERSONAJES[menu.elegido]]
+		var r := Rect2(size.x - 760, 250, 660, 470)
+		_panel(r, d.color)
+		var p := r.position
+		_texto(d.nombre, 46, d.color, p + Vector2(34, 68), HORIZONTAL_ALIGNMENT_LEFT)
+		var barras := [["VIDA", d.vida / 120.0], ["VELOCIDAD", d.velocidad / 8.4],
+			["DAÑO", d.danio * d.perdigones / d.cadencia / 48.0], ["ALCANCE", minf(1.0, d.bala[0] * d.bala[1] / 90.0)]]
+		for i in barras.size():
+			_texto(barras[i][0], 21, Color.WHITE, p + Vector2(34, 130 + i * 44), HORIZONTAL_ALIGNMENT_LEFT)
+			draw_rect(Rect2(p + Vector2(230, 113 + i * 44), Vector2(390, 20)), VACIO)
+			draw_rect(Rect2(p + Vector2(233, 116 + i * 44), Vector2(384 * clampf(barras[i][1], 0, 1), 14)), d.color)
+		_texto("ESPECIAL: " + d.especial, 23, ENERGIA, p + Vector2(34, 325), HORIZONTAL_ALIGNMENT_LEFT)
+		var y := 365.0
+		var renglon := ""
+		for palabra in (d.detalle as String).split(" "):
+			if _fuente.get_string_size(renglon + palabra, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x > 590:
+				_texto(renglon, 19, Color.WHITE, p + Vector2(34, y), HORIZONTAL_ALIGNMENT_LEFT)
+				renglon = ""
+				y += 28
+			renglon += palabra + " "
+		_texto(renglon, 19, Color.WHITE, p + Vector2(34, y), HORIZONTAL_ALIGNMENT_LEFT)
+		_texto("A / D: cambiar     Enter: jugar     Esc: volver", 21, GRIS, Vector2(r.get_center().x, 770))

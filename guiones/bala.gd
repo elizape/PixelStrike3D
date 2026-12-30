@@ -10,6 +10,7 @@ var juego: Juego
 var velocidad := Vector3.ZERO
 var danio := 0.0
 var del_jugador := false
+var rebotes := 0                       # el disco de Ferox salta a otro enemigo
 var especial := false                  # Tiro Strike: atraviesa a todos los de su camino
 var color := Color.WHITE
 var _vida := 3.0
@@ -28,9 +29,13 @@ static func crear(en: Juego, desde: Vector3, vel: Vector3, danio_: float, del_ju
 		fusil = [Color("ffb52e"), Vector3(0.09, 0.09, 0.9)],
 		plasma = [Color("d050ff"), Vector3(0.2, 0.2, 0.75)],
 		fuego = [Color("ff7a1e"), Vector3(0.42, 0.42, 0.42)],
+		pistola = [Color("8cff96"), Vector3(0.1, 0.1, 0.55)],
+		perdigon = [Color("ff8a3c"), Vector3(0.08, 0.08, 0.35)],
+		disco = [Color("50ffe0"), Vector3(0.7, 0.08, 0.7)],
 		strike = [Color("6af0ff"), Vector3(1.3, 1.3, 3.0)],
 	}[forma]
 	b.color = datos[0]
+	b.rebotes = 2 if forma == "disco" else 0
 	for k in 2:                         # un núcleo claro adentro de una funda de color
 		var m := MeshInstance3D.new()
 		var caja := BoxMesh.new()
@@ -59,8 +64,14 @@ func _physics_process(dt: float) -> void:
 			if not _tocados.has(e) and cerca.distance_to(e.centro()) < Ajustes.RADIO_ESPECIAL:
 				_tocados[e] = true
 				e.recibir_danio(danio)
+	if not del_jugador and juego.hay_muralla(hasta) and not juego.hay_muralla(global_position):
+		Efectos.estallar(juego.mundo, hasta, Color("ffcf4a"), 5, 3.0, 0.08)
+		queue_free()
+		return
 	var mascara := MUNDO | (0 if especial else ENEMIGOS if del_jugador else JUGADOR)
 	var rayo := PhysicsRayQueryParameters3D.create(global_position, hasta, mascara)
+	if rebotes < 2 and not _tocados.is_empty():
+		rayo.exclude = _tocados.keys().filter(func(o): return is_instance_valid(o)).map(func(o): return o.get_rid())
 	var choque := get_world_3d().direct_space_state.intersect_ray(rayo)
 	if choque:
 		var quien: Object = choque.collider
@@ -71,9 +82,11 @@ func _physics_process(dt: float) -> void:
 		else:
 			if quien is Jugador:
 				quien.recibir_danio(danio, global_position - velocidad)
-			elif quien is Enemigo:
+			elif del_jugador and quien.has_method("recibir_danio"):
 				quien.recibir_danio(danio)
 				juego.hud.marcar_acierto()
+				if quien is Enemigo and rebotes > 0 and _rebotar(quien, choque.position):
+					return
 			Efectos.estallar(juego.mundo, choque.position, color, 6, 3.0, 0.07)
 			queue_free()
 			return
@@ -82,3 +95,20 @@ func _physics_process(dt: float) -> void:
 	if _estela <= 0.0 and (especial or color == Color("ff7a1e")):
 		_estela = 0.045
 		Efectos.estallar(juego.mundo, global_position, color, 3, 1.2, 0.13 if not especial else 0.2, 0.35)
+
+
+## Busca al enemigo más cercano que no haya tocado y sale para ese lado.
+func _rebotar(quien: Enemigo, lugar: Vector3) -> bool:
+	_tocados[quien] = true
+	rebotes -= 1
+	var cerca: Enemigo = null
+	for e: Enemigo in juego.enemigos():
+		if not _tocados.has(e) and e.centro().distance_to(lugar) < 10.0:
+			if cerca == null or e.centro().distance_to(lugar) < cerca.centro().distance_to(lugar):
+				cerca = e
+	if cerca == null:
+		return false
+	global_position = lugar
+	velocidad = (cerca.centro() - lugar).normalized() * velocidad.length()
+	Efectos.estallar(juego.mundo, lugar, color, 6, 3.0, 0.07)
+	return true

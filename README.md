@@ -1,8 +1,11 @@
-# Pixel Strike 3D (prototipo)
+# Pixel Strike 3D
 
-Byte Hunter en tercera persona contra oleadas sin fin, en un cruce de Nova Baires. Hecho en Godot 4.8 con GDScript.
+Pixel Strike en tercera persona, hecho en Godot 4.8 con GDScript. Tiene dos modos:
 
-![Captura del prototipo](docs/captura.png)
+- **Historia:** el capítulo 1 completo, de la autopista cortada a la plaza donde espera el General Vorr. El progreso se guarda en cada punto de control. Los capítulos 2 a 8 y la Parte 3 están en camino.
+- **Arcade:** oleadas sin fin en un cruce de Nova Baires, con Byte, Jade, Bellum o Ferox.
+
+![El mercado de Nova Baires, en el capítulo 1](docs/captura.png)
 
 ## Cómo correrlo
 
@@ -91,8 +94,9 @@ godot --headless --path . --export-release Linux exportar/PixelStrike3D.x86_64
 | Clic izquierdo o P | Disparar (se puede mantener) |
 | Clic derecho | Apuntar |
 | Espacio | Esquivar: por un momento nada te pega, y atravesar una bala carga energía |
-| E | Tiro Strike, con la energía llena |
-| M o Esc | Pausa (R reinicia desde ahí) |
+| E | Usar lo que tenés cerca; si no hay nada, el especial del personaje con la energía llena |
+| Enter o clic | Pasar los diálogos (Esc los salta) |
+| M o Esc | Pausa (desde ahí, R reinicia o vuelve al punto de control, y T sale al menú) |
 | F11 | Pantalla completa |
 
 ## Dónde está cada cosa
@@ -102,16 +106,24 @@ godot --headless --path . --export-release Linux exportar/PixelStrike3D.x86_64
 | `guiones/ajustes.gd` | Números del jugador, los enemigos y las oleadas, y las teclas |
 | `guiones/voxel.gd` | Arma mallas de cubitos a partir de cajas y elipsoides |
 | `guiones/modelo.gd` | Los personajes: dibujo, piezas y animaciones |
-| `guiones/calle.gd` | El escenario |
-| `guiones/jugador.gd`, `enemigo.gd`, `bala.gd`, `item.gd` | El combate |
-| `guiones/juego.gd` | Estados de la partida, oleadas y XP |
-| `guiones/hud.gd`, `efectos.gd`, `sonido.gd` | Interfaz, partículas y audio |
+| `guiones/retratos.gd` | Nombre, color y cara de cada uno en los diálogos |
+| `guiones/escenario.gd` | Piezas para armar mapas: pisos, rampas, edificios, carteles, fuego |
+| `guiones/calle.gd` | El mapa del arcade |
+| `guiones/jugador.gd`, `enemigo.gd`, `jefe.gd`, `bala.gd`, `muralla.gd`, `item.gd` | El combate |
+| `guiones/principal.gd`, `menu.gd` | El arranque y el menú |
+| `guiones/juego.gd` | Lo común a los dos modos: pausa, derrota, tropas y XP |
+| `guiones/arcade.gd` | Las oleadas |
+| `guiones/historia.gd` | Lo que usa cada capítulo: diálogos, cinemáticas, objetivos y puntos de control |
+| `guiones/interactivo.gd`, `objetos.gd` | Lo que se usa con E, barriles, corazones, cristales, chapas y persianas |
+| `guiones/capitulos/` | Un guion y un mapa por capítulo |
+| `guiones/hud*.gd`, `efectos.gd`, `sonido.gd` | Interfaz, partículas y audio |
 
 ## Pruebas
 
-Una hace jugar a un bot 150 segundos y revisa oleadas, daño, pausa, derrota y reinicio. La otra manda teclas y clics:
-
 ```bash
-godot --headless --path . --fixed-fps 60 -s pruebas/bot.gd -- 150
-godot --headless --path . --fixed-fps 60 -s pruebas/teclas.gd
+godot --headless --path . --fixed-fps 60 -s pruebas/bot.gd -- 120 jade     # un bot juega 120 s al arcade con Jade
+godot --headless --path . --fixed-fps 60 -s pruebas/capitulo1.gd           # un bot termina el capítulo 1
+godot --headless --path . --fixed-fps 60 -s pruebas/teclas.gd              # teclas y clics: menús, los dos modos y reintentar
 ```
+
+`pruebas/vitrina.gd` y `pruebas/retratos.gd` sacan fotos de los personajes; esas necesitan ventana.

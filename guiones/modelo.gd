@@ -3,6 +3,8 @@ extends Node3D
 ## Personaje vóxel armado con piezas articuladas. Mira hacia -Z y tiene los pies en y = 0.
 ## Los colores salen de los sprites del juego 2D.
 
+const HUMANOS := ["byte", "jade", "bellum", "ferox"]      # los que maneja el jugador, y la gente
+const CIVILES := ["civil_1", "civil_2", "civil_3"]
 const CAPA := 2                          # la luz que solo alumbra a las tropas (ver jugador.gd)
 const CUBO := 0.055                      # metros por cubito
 
@@ -22,11 +24,11 @@ var _blanco: StandardMaterial3D
 func _init(que: String) -> void:
 	tipo = que
 	if not _mallas.has(tipo):
-		_mallas[tipo] = call("_mallas_" + tipo)
+		_mallas[tipo] = _mallas_civil(CIVILES.find(tipo)) if tipo in CIVILES else call("_mallas_" + tipo)
 	eje = Node3D.new()
 	add_child(eje)
-	match tipo:
-		"byte", "raptor":
+	match _cuerpo():
+		"humano":
 			eje.position.y = 0.95
 			_pieza("torso", eje, Vector3(0, 12, 0))
 			_pieza("cabeza", piezas.torso, Vector3(0, 11, 0))
@@ -35,8 +37,13 @@ func _init(que: String) -> void:
 			_pieza("arma", piezas.torso, Vector3(3, 5, -7))
 			_pieza("pierna_d", eje, Vector3(3, 12, 0), "pierna")
 			_pieza("pierna_i", eje, Vector3(-3, 12, 0), "pierna")
-			piezas.brazo_d.rotation = Vector3(1.05, 0.35, 0)
-			piezas.brazo_i.rotation = Vector3(1.25, -0.75, 0)
+			if tipo in CIVILES:
+				piezas.arma.visible = false
+			else:
+				piezas.brazo_d.rotation = Vector3(1.05, 0.35, 0)
+				piezas.brazo_i.rotation = Vector3(1.25, -0.75, 0)
+			if tipo == "vorr":
+				_pieza("gorra", piezas.cabeza, Vector3.ZERO)
 			for p in [piezas.torso, piezas.pierna_d, piezas.pierna_i]:
 				p.position.y -= eje.position.y
 		"crawler":
@@ -59,11 +66,15 @@ func _init(que: String) -> void:
 			_pieza("pata_ti", eje, Vector3(-5, 13, 8), "pata")
 
 
+func _cuerpo() -> String:
+	return tipo if tipo in ["crawler", "zyrak"] else "humano"
+
+
 func _pieza(nombre: String, padre: Node3D, lugar: Vector3, malla := "") -> void:
 	var m := MeshInstance3D.new()
 	m.mesh = _mallas[tipo][malla if malla else nombre]
 	m.position = lugar * CUBO
-	m.layers = 1 if tipo == "byte" else 1 | CAPA      # las tropas reciben además la luz de relleno
+	m.layers = 1 if tipo in HUMANOS else 1 | CAPA      # las tropas reciben además la luz de relleno
 	padre.add_child(m)
 	piezas[nombre] = m
 
@@ -77,8 +88,8 @@ func animar(dt: float, velocidad: float, maxima: float) -> void:
 	retroceso = move_toward(retroceso, 0.0, dt * 6.0)
 	var paso := sin(fase) * andar
 	var respira := sin(fase * 0.7) * 0.012 * (1.0 - andar)
-	match tipo:
-		"byte", "raptor":
+	match _cuerpo():
+		"humano":
 			piezas.pierna_d.rotation.x = paso * 0.75
 			piezas.pierna_i.rotation.x = -paso * 0.75
 			piezas.torso.position.y = 12 * CUBO - eje.position.y + absf(cos(fase)) * 0.05 * andar + respira
@@ -87,6 +98,9 @@ func animar(dt: float, velocidad: float, maxima: float) -> void:
 			piezas.arma.position.z = (-7 + retroceso * 3.0) * CUBO
 			piezas.brazo_d.position.z = retroceso * 2.0 * CUBO
 			piezas.brazo_i.position.z = retroceso * 2.0 * CUBO
+			if tipo in CIVILES:
+				piezas.brazo_d.rotation.x = -paso * 0.7
+				piezas.brazo_i.rotation.x = paso * 0.7
 		"crawler":
 			piezas.pierna_d.rotation.x = paso * 0.6
 			piezas.pierna_i.rotation.x = -paso * 0.6
@@ -286,3 +300,92 @@ static func _mallas_zyrak() -> Dictionary:
 	var cola2 := Voxel.new().elipsoide(Vector3(0, 1, 4), Vector3(1.6, 1.6, 6), negro).caja(_v(0, 0, 8), _v(0, 3, 13), azul, true)
 	return {torso = torso.malla(CUBO), cabeza = cabeza.malla(CUBO), pata = pata.malla(CUBO),
 		cola = cola.malla(CUBO), cola2 = cola2.malla(CUBO)}
+
+
+# --- gente ------------------------------------------------------------------
+static func _cabeza(piel: Color, pelo: Color, ojos := Color("2a1a18")) -> Voxel:
+	var c := Voxel.new().caja_redonda(_v(-5, 0, -5), _v(5, 11, 5), piel, 0.03)
+	c.caja_redonda(_v(-6, 7, -4), _v(6, 12, 6), pelo).caja(_v(-5, 9, -6), _v(5, 11, -5), pelo)
+	c.caja(_v(-6, 3, 1), _v(6, 8, 5), pelo)
+	for lado in [-1, 1]:
+		c.pintar(_v(lado * 3 - 1, 4, -5), _v(lado * 3, 6, -5), ojos)
+		c.pintar(_v(lado * 3 - 1, 7, -5), _v(lado * 3 + 1, 7, -5), pelo)
+	c.pintar(_v(-1, 2, -5), _v(1, 2, -5), piel.darkened(0.3))
+	return c
+
+
+static func _torso(tela: Color, detalle: Color, cinto: Color, ancho := 4) -> Voxel:
+	var t := Voxel.new().caja_redonda(_v(-ancho, 0, -3), _v(ancho, 11, 3), tela)
+	t.caja(_v(-ancho, 0, -3), _v(ancho, 1, 3), cinto).caja(_v(-ancho + 1, 4, -4), _v(ancho - 1, 9, -4), detalle)
+	return t
+
+
+static func _mallas_jade() -> Dictionary:
+	var gris := Color("7c858f")
+	var oscuro := Color("3c434c")
+	var pelo := Color("8a5226")
+	var cabeza := _cabeza(Color("f2bd94"), pelo, Color("2f6b3a"))
+	cabeza.elipsoide(Vector3(0, 9, 9), Vector3(2.6, 3, 3.4), pelo).elipsoide(Vector3(0, 4, 11), Vector3(2, 5, 2.2), pelo)
+	cabeza.caja(_v(-2, 9, 7), _v(2, 10, 7), Color("6adf8a"), true)
+	var torso := _torso(gris, oscuro, Color("23282e"))
+	torso.caja(_v(-3, 3, 4), _v(3, 8, 5), oscuro).caja(_v(2, 7, -5), _v(3, 8, -5), Color("6adf8a"), true)
+	var arma := Voxel.new().caja(_v(-1, 0, -5), _v(1, 2, 2), oscuro).caja(_v(0, 1, -8), _v(0, 2, -6), Color("8cff96"), true)
+	arma.caja(_v(-1, -3, 0), _v(1, -1, 2), Color("23282e"))
+	return _humanoide(torso, cabeza, gris, oscuro, Color("23282e"), Color("f2bd94"), arma)
+
+
+static func _mallas_bellum() -> Dictionary:
+	var bordo := Color("8c2f3c")
+	var acero := Color("a9adb8")
+	var oscuro := Color("35181f")
+	var piel := Color("8a5a3c")
+	var cabeza := _cabeza(piel, Color("ece6da"), Color("1a1210"))
+	cabeza.caja(_v(-6, 8, -6), _v(6, 8, -5), Color("ffcf4a"))                    # vincha de cadete
+	var torso := _torso(bordo, acero, oscuro, 5)
+	torso.caja_redonda(_v(-9, 7, -3), _v(-5, 12, 3), acero).caja_redonda(_v(5, 7, -3), _v(9, 12, 3), acero)
+	torso.caja(_v(-1, 5, -5), _v(1, 7, -5), Color("ffcf4a"), true).caja(_v(-4, 2, 4), _v(4, 10, 6), oscuro)
+	var arma := Voxel.new().caja(_v(-2, 0, -12), _v(2, 3, 2), Color("4c4650")).caja(_v(-1, 1, -13), _v(1, 2, -13), Color("ff8a3c"), true)
+	arma.caja(_v(-2, -1, -8), _v(2, -1, -4), Color("8a5a2c")).caja(_v(-1, -2, 3), _v(1, 2, 9), Color("8a5a2c"))
+	return _humanoide(torso, cabeza, bordo, acero, oscuro, piel, arma)
+
+
+static func _mallas_ferox() -> Dictionary:
+	var naranja := Color("e0862a")
+	var negro := Color("26232b")
+	var pelo := Color("28c7b0")
+	var piel := Color("e8b48c")
+	var cabeza := _cabeza(piel, pelo, Color("20302e"))
+	for i in 5:                                                                 # cresta despeinada
+		cabeza.caja(_v(-1, 12, -5 + i * 2), _v(1, 14 + [1, 3, 2, 3, 1][i], -4 + i * 2), pelo)
+	var torso := _torso(naranja, negro, negro)
+	torso.caja_redonda(_v(-5, 9, -4), _v(5, 12, 4), Color("f2efe6"))            # bufanda
+	torso.caja(_v(2, 2, 4), _v(4, 10, 5), Color("f2efe6"))
+	var arma := Voxel.new().caja(_v(-1, 0, -4), _v(1, 1, 4), negro)
+	for x in range(-5, 6):
+		for z in range(-5, 6):
+			if x * x + z * z <= 27:
+				arma.caja(_v(x, 2, z - 8), _v(x, 2, z - 8), Color("50ffe0") if x * x + z * z > 14 else negro, x * x + z * z > 14)
+	return _humanoide(torso, cabeza, naranja, negro, negro, piel, arma)
+
+
+static func _mallas_civil(cual: int) -> Dictionary:
+	var ropa: Color = [Color("4f7d5a"), Color("7a5a94"), Color("a8763a")][cual]
+	var piel: Color = [Color("f0b890"), Color("9a6a48"), Color("d9a07a")][cual]
+	var pelo: Color = [Color("c8c4bc"), Color("1e1a1c"), Color("5a3420")][cual]
+	return _humanoide(_torso(ropa, ropa.lightened(0.15), Color("2e2a28")), _cabeza(piel, pelo), ropa, ropa.darkened(0.2),
+		Color("2e2a28"), piel, _arma_byte())
+
+
+## El General Vorr: un Raptor con capa, charreteras y gorra.
+static func _mallas_vorr() -> Dictionary:
+	var m := _mallas_raptor()
+	var oro := Color("e8b838")
+	var rojo := Color("7c1424")
+	var torso := _torso(Color("272b44"), Color("3d445f"), oro)
+	torso.caja_redonda(_v(-9, 8, -3), _v(-4, 12, 3), oro).caja_redonda(_v(4, 8, -3), _v(9, 12, 3), oro)
+	torso.caja(_v(-6, -9, 4), _v(6, 11, 5), rojo).caja(_v(-3, 6, -5), _v(-1, 8, -5), oro).caja(_v(0, 6, -5), _v(1, 8, -5), Color("ff4a4a"), true)
+	m.torso = torso.malla(CUBO)
+	var gorra := Voxel.new().caja_redonda(_v(-8, 17, -7), _v(8, 21, 8), rojo).caja(_v(-7, 16, -11), _v(7, 17, -6), Color("15172a"))
+	gorra.caja(_v(-1, 18, -8), _v(1, 20, -8), oro)
+	m.gorra = gorra.malla(CUBO)
+	return m

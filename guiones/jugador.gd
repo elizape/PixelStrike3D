@@ -1,9 +1,12 @@
 class_name Jugador
 extends CharacterBody3D
-## Byte Hunter en tercera persona.
+## El personaje que se maneja, en tercera persona. Sus números están en Ajustes.PERSONAJES.
 
 var juego: Juego
-var vida := Ajustes.VIDA
+var clave := "byte"
+var datos: Dictionary = Ajustes.PERSONAJES.byte
+var vida := 100.0
+var vida_max := 100.0
 var energia := Ajustes.ENERGIA_MAX - Ajustes.ENERGIA_OLEADA
 var esquivando := 0.0
 var espera_esquive := 0.0
@@ -12,16 +15,26 @@ var giro := 0.0                        # hacia dónde mira la cámara
 var altura := -0.12
 var bot := Callable()                  # los tests manejan al jugador con esto
 
-var modelo := Modelo.new("byte")
+var modelo: Modelo
 var camara := Camera3D.new()
 var _brazo := SpringArm3D.new()
 var _hombro := 0.75                    # corrimiento de la cámara a la derecha
 var _enfriamiento := 0.0
+var _t_corrida := 0.0
+var _corrida: Array = []               # enemigos que faltan atravesar en la Estampida
 var _combate := 0.0                    # s que sigue mirando al frente después de tirar
 var _dir_esquive := Vector3.ZERO
 var _temblor := 0.0
 var _temblor_total := 1.0
 var _fuerza := 0.0
+
+
+func _init(quien := "byte") -> void:
+	clave = quien
+	datos = Ajustes.PERSONAJES[quien]
+	vida_max = datos.vida
+	vida = vida_max
+	modelo = Modelo.new(quien)
 
 
 func _ready() -> void:
@@ -83,6 +96,10 @@ func _physics_process(dt: float) -> void:
 		espera_esquive = Ajustes.ESQUIVE_ESPERA
 		_dir_esquive = hacia.normalized() if hacia.length() > 0.1 else Vector3.FORWARD.rotated(Vector3.UP, giro)
 		juego.sonido.sonar(["esquive"], -8.0, 1.3)
+	if not _corrida.is_empty():
+		_correr_estampida(dt)
+		_apuntar_camara(false, dt)
+		return
 	var plano: Vector3
 	if esquivando > 0.0:
 		esquivando -= dt
@@ -91,10 +108,12 @@ func _physics_process(dt: float) -> void:
 		modelo.eje.rotation.x = -TAU * (1.0 - maxf(0.0, esquivando) / Ajustes.ESQUIVE_DURACION)
 	else:
 		modelo.eje.rotation.x = 0.0
-		var tope := Ajustes.VELOCIDAD_APUNTANDO if m.apuntar else Ajustes.VELOCIDAD
+		var tope: float = datos.velocidad * (Ajustes.FRENO_APUNTANDO if m.apuntar else 1.0)
 		plano = Vector3(velocity.x, 0, velocity.z).move_toward(hacia * tope, dt * 60.0)
-		if m.especial and energia >= Ajustes.ENERGIA_MAX:
-			_tiro_strike()
+		if m.especial and juego.usar():
+			pass                                  # había algo para usar cerca
+		elif m.especial and energia >= Ajustes.ENERGIA_MAX:
+			_especial()
 		elif m.disparar and _enfriamiento <= 0.0:
 			_disparar()
 		if m.apuntar or _combate > 0.0:
@@ -104,7 +123,7 @@ func _physics_process(dt: float) -> void:
 	velocity = Vector3(plano.x, velocity.y - 25.0 * dt, plano.z)
 	move_and_slide()
 	modelo.inclinacion = lerpf(modelo.inclinacion, altura if m.apuntar or _combate > 0.0 else 0.0, minf(1.0, dt * 14.0))
-	modelo.animar(dt, Vector2(velocity.x, velocity.z).length(), Ajustes.VELOCIDAD)
+	modelo.animar(dt, Vector2(velocity.x, velocity.z).length(), datos.velocidad)
 	_apuntar_camara(m.apuntar, dt)
 
 
@@ -149,18 +168,86 @@ func _salida() -> Array:
 
 
 func _disparar() -> void:
-	_enfriamiento = Ajustes.CADENCIA * (0.4 if efectos.has("cadencia") else 1.0)
+	_enfriamiento = datos.cadencia * (0.4 if efectos.has("cadencia") else 1.0)
 	_combate = 1.2
 	var s := _salida()
-	Bala.crear(juego, s[0], s[1] * Ajustes.VELOCIDAD_BALA, Ajustes.DANIO * (2.0 if efectos.has("danio") else 1.0), true, "fusil")
+	var costado: Vector3 = s[1].cross(Vector3.UP).normalized()
+	for i in datos.perdigones:
+		var a := deg_to_rad(datos.abanico)
+		var rumbo: Vector3 = s[1].rotated(costado, randf_range(-a, a)).rotated(Vector3.UP, randf_range(-a, a))
+		var b := Bala.crear(juego, s[0], rumbo * datos.bala[0], datos.danio * (2.0 if efectos.has("danio") else 1.0), true, datos.forma)
+		b._vida = datos.bala[1]
 	Efectos.fogonazo(juego.mundo, s[0] + s[1] * 0.9, Color("ffb52e"))
 	modelo.retroceso = 1.0
 	altura = minf(0.8, altura + 0.004)
 	juego.sonido.sonar(["rifle_1", "rifle_4", "rifle_5"], -11.0)
 
 
-func _tiro_strike() -> void:
+func _especial() -> void:
 	energia = 0.0
+	match clave:
+		"byte": _tiro_strike()
+		"jade": _pulso()
+		"bellum": _muralla()
+		"ferox": _estampida()
+
+
+## Jade: borra las balas enemigas y aturde a los que están cerca.
+func _pulso() -> void:
+	for n in juego.mundo.get_children():
+		if n is Bala and not n.del_jugador:
+			n.queue_free()
+	for e: Enemigo in juego.enemigos():
+		if e.global_position.distance_to(global_position) < Ajustes.PULSO_RADIO:
+			e.aturdir(Ajustes.PULSO_ATURDE)
+	Efectos.onda(juego.mundo, global_position + Vector3.UP * 0.8, Color("8cff96"), Ajustes.PULSO_RADIO)
+	sacudir(10.0)
+	juego.sonido.sonar(["especial"], -8.0, 1.8)
+
+
+## Bellum: una cúpula que frena balas y no deja entrar a nadie.
+func _muralla() -> void:
+	Muralla.crear(juego, global_position)
+	sacudir(12.0)
+	juego.sonido.sonar(["especial"], -6.0, 0.9)
+
+
+## Ferox: atraviesa corriendo a los enemigos más cercanos, sin recibir daño.
+func _estampida() -> void:
+	var cerca := juego.enemigos().filter(func(e): return e.global_position.distance_to(global_position) < Ajustes.ESTAMPIDA_ALCANCE and e._ve_al_jugador())
+	cerca.sort_custom(func(a, b): return a.global_position.distance_to(global_position) < b.global_position.distance_to(global_position))
+	_corrida = cerca.slice(0, Ajustes.ESTAMPIDA_BLANCOS)
+	if _corrida.is_empty():
+		energia = Ajustes.ENERGIA_MAX          # no había a quién: no se gasta
+		juego.hud.avisar("No hay enemigos cerca", Color("ff6a5a"))
+	else:
+		juego.sonido.sonar(["especial"], -6.0, 1.6)
+
+
+func _correr_estampida(dt: float) -> void:
+	esquivando = 0.25                          # invulnerable mientras corre
+	while not _corrida.is_empty() and (not is_instance_valid(_corrida[0]) or not _corrida[0].vivo):
+		_corrida.pop_front()
+	if _corrida.is_empty():
+		return
+	var e: Enemigo = _corrida[0]
+	var d := e.global_position - global_position
+	d.y = 0.0
+	_t_corrida += dt
+	if d.length() < 1.6 or _t_corrida > 0.7:
+		if d.length() < 3.0:
+			e.recibir_danio(Ajustes.ESTAMPIDA_DANIO)
+		_corrida.pop_front()
+		_t_corrida = 0.0
+		return
+	velocity = d.normalized() * 34.0
+	move_and_slide()
+	modelo.rotation.y = atan2(-d.x, -d.z)
+	modelo.animar(dt, 20.0, datos.velocidad)
+	Efectos.estallar(juego.mundo, global_position + Vector3.UP, Color("50ffe0"), 3, 1.5, 0.16, 0.4)
+
+
+func _tiro_strike() -> void:
 	_combate = 1.2
 	_enfriamiento = 0.4
 	var s := _salida()
@@ -182,7 +269,7 @@ func recibir_danio(cantidad: float, desde: Vector3) -> void:
 	if antes > Ajustes.VIDA_CRITICA and vida <= Ajustes.VIDA_CRITICA and vida > 0.0:
 		juego.sonido.sonar(["latido"], 0.0)
 	if vida <= 0.0:
-		Efectos.estallar(juego.mundo, global_position + Vector3.UP, Color8(60, 140, 255), 40, 8.0, 0.18, 1.2)
+		Efectos.estallar(juego.mundo, global_position + Vector3.UP, datos.color, 40, 8.0, 0.18, 1.2)
 		modelo.visible = false
 		set_physics_process(false)
 		collision_layer = 0

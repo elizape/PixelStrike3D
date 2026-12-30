@@ -90,3 +90,24 @@ static func portal(mundo: Node3D, lugar: Vector3, hacia: Vector3, color: Color, 
 	t.tween_interval(segundos * 0.8)
 	t.tween_property(raiz, "scale", Vector3(0.05, 1.2, 0.05), 0.2)
 	t.tween_callback(raiz.queue_free)
+
+
+## Aro que se agranda por el piso.
+static func onda(mundo: Node3D, lugar: Vector3, color: Color, radio: float) -> void:
+	var raiz := Node3D.new()
+	raiz.position = lugar
+	mundo.add_child(raiz)
+	for i in 48:
+		var ang := i * TAU / 48
+		var m := MeshInstance3D.new()
+		var caja := BoxMesh.new()
+		caja.size = Vector3(0.05, 0.05, 0.14)
+		m.mesh = caja
+		m.position = Vector3(cos(ang), 0, sin(ang))
+		m.rotation.y = -ang
+		m.material_override = luz(color)
+		raiz.add_child(m)
+	raiz.scale = Vector3.ONE * 0.5
+	var t := raiz.create_tween()
+	t.tween_property(raiz, "scale", Vector3(radio, radio * 0.4, radio), 0.55).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.tween_callback(raiz.queue_free)

@@ -4,6 +4,7 @@ extends Node
 
 var _sueltos: Array[AudioStreamPlayer] = []
 var musica := AudioStreamPlayer.new()
+var musica_inicial := "musica_ciudad"
 
 
 func _ready() -> void:
@@ -13,9 +14,13 @@ func _ready() -> void:
 		add_child(p)
 		_sueltos.append(p)
 	add_child(musica)
-	musica.stream = load("res://sonidos/musica.mp3")
-	musica.stream.loop = true
 	musica.volume_db = -13.0
+	poner_musica(musica_inicial)
+
+
+func poner_musica(cual: String) -> void:
+	musica.stream = load("res://sonidos/%s.mp3" % cual)
+	musica.stream.loop = true
 	musica.play()
 
 

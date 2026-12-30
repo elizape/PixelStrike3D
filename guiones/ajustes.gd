@@ -2,13 +2,31 @@ class_name Ajustes
 extends RefCounted
 ## Todo lo que se quiera "tunear" vive acá, como en ajustes.py y datos.py del juego 2D.
 
-# --- Jugador (Byte Hunter) ---
-const VIDA := 100.0
-const VELOCIDAD := 6.8             # metros por segundo
-const VELOCIDAD_APUNTANDO := 3.6
-const DANIO := 10.0
-const CADENCIA := 0.32             # s entre disparos (en el 2D es 0.8: con mira libre se sentía lento)
-const VELOCIDAD_BALA := 75.0
+# --- Personajes ---
+## velocidad: metros por segundo. cadencia: s entre disparos. bala: velocidad y s que dura en el aire.
+## (en el 2D el fusil tarda 0.8 s: con mira libre se sentía lento)
+const PERSONAJES := {
+	byte = {nombre = "BYTE HUNTER", color = Color8(90, 170, 255), vida = 100.0, velocidad = 6.8, danio = 10.0, cadencia = 0.32,
+		bala = [75.0, 3.0], forma = "fusil", perdigones = 1, abanico = 0.0, especial = "TIRO STRIKE",
+		detalle = "Fusil parejo a cualquier distancia. El Tiro Strike atraviesa a todos en línea."},
+	jade = {nombre = "JADE", color = Color8(140, 255, 150), vida = 100.0, velocidad = 7.6, danio = 6.5, cadencia = 0.18,
+		bala = [70.0, 3.0], forma = "pistola", perdigones = 1, abanico = 0.8, especial = "PULSO",
+		detalle = "Dispara el doble de rápido. El Pulso borra las balas y aturde a todos los que están cerca."},
+	bellum = {nombre = "BELLUM", color = Color8(255, 120, 110), vida = 120.0, velocidad = 6.2, danio = 6.0, cadencia = 0.75,
+		bala = [62.0, 0.32], forma = "perdigon", perdigones = 6, abanico = 4.0, especial = "MURALLA",
+		detalle = "Escopeta letal de cerca. La Muralla frena las balas y empuja a los enemigos."},
+	ferox = {nombre = "FEROX", color = Color8(80, 255, 224), vida = 80.0, velocidad = 8.4, danio = 13.0, cadencia = 0.48,
+		bala = [42.0, 2.0], forma = "disco", perdigones = 1, abanico = 0.0, especial = "ESTAMPIDA",
+		detalle = "Su disco salta a otros dos enemigos. La Estampida atraviesa hasta cinco de una corrida."},
+}
+const FRENO_APUNTANDO := 0.53
+const PULSO_RADIO := 24.0
+const PULSO_ATURDE := 3.0
+const MURALLA_RADIO := 4.2
+const MURALLA_DURACION := 5.0
+const ESTAMPIDA_BLANCOS := 5
+const ESTAMPIDA_ALCANCE := 16.0
+const ESTAMPIDA_DANIO := 45.0
 const VIDA_CRITICA := 20.0
 
 const ESQUIVE_VELOCIDAD := 14.0
@@ -55,9 +73,16 @@ const XP_RACHA := {3: 10, 7: 30}
 const POWERUPS := {cadencia = 20.0, danio = 15.0, defensa = 13.0}    # segundos
 const DURACION_ITEM := 14.0
 
+## Los jefes de la historia usan el mismo formato que las tropas.
+const JEFES := {
+	vorr = {vida = 520.0, danio = 9.0, contacto = 16.0, velocidad = 4.2, cadencia = 1.6, bala = 20.0,
+		xp = 200, color = Color8(255, 105, 200), radio = 0.8, alto = 3.0},
+}
+
 const TECLAS := {
 	adelante = KEY_W, atras = KEY_S, izquierda = KEY_A, derecha = KEY_D,
-	disparar = KEY_P, esquivar = KEY_SPACE, especial = KEY_E, pausa = KEY_M, reiniciar = KEY_R,
+	disparar = KEY_P, esquivar = KEY_SPACE, especial = KEY_E, pausa = KEY_M, reiniciar = KEY_R, salir = KEY_T,
+	arriba = KEY_UP, abajo = KEY_DOWN,
 }
 
 

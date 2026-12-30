@@ -1,15 +1,44 @@
-extends SceneTree
-## Manda teclas y clics de verdad, como si jugara una persona.
-## godot --headless --path . --fixed-fps 60 -s pruebas/teclas.gd
-var fallas := 0
+extends "res://pruebas/base.gd"
+## Manda teclas y clics de verdad, como si jugara una persona: menús, arcade, historia y reintento.
+## godot --headless --path . --fixed-fps 60 -s pruebas/teclas.gd -- [carpeta para capturas]
 
 func _initialize() -> void:
-	var juego: Juego = load("res://principal.tscn").instantiate()
-	juego.guardar = false
-	root.add_child(juego)
+	var args := OS.get_cmdline_user_args()
+	carpeta = args[0] if args.size() > 0 else ""
+	# Lo guardado por quien juega no se toca: se aparta y se devuelve al final
+	var apartado := {}
+	for ruta in [Historia.RUTA, Arcade.RUTA_RECORD]:
+		if FileAccess.file_exists(ruta):
+			apartado[ruta] = FileAccess.get_file_as_bytes(ruta)
+			DirAccess.remove_absolute(ruta)
+	await _probar()
+	for ruta in [Historia.RUTA, Arcade.RUTA_RECORD]:
+		if FileAccess.file_exists(ruta):
+			DirAccess.remove_absolute(ruta)
+		if apartado.has(ruta):
+			FileAccess.open(ruta, FileAccess.WRITE).store_buffer(apartado[ruta])
+	terminar()
+
+
+func _probar() -> void:
+	var p: Principal = load("res://principal.tscn").instantiate()
+	root.add_child(p)
+	await esperar(30)
+	await foto("menu")
+	revisar(p.menu != null and p.modo == null, "arranca en el menú")
+
+	# Arcade: segunda opción, elegir a Bellum
+	await tecla(KEY_DOWN)
+	await tecla(KEY_ENTER)
+	revisar(p.menu.pagina == "personajes", "Modo arcade lleva a elegir personaje")
+	await tecla(KEY_D)
+	await tecla(KEY_D)
+	await esperar(60)
+	await foto("personajes")
+	await tecla(KEY_ENTER)
 	await esperar(3)
-	await tecla(KEY_ENTER, 2)
-	revisar(juego.estado == Juego.JUGANDO, "Enter empieza")
+	revisar(p.modo is Arcade and p.modo.personaje == "bellum", "se juega al arcade con Bellum")
+	var juego := p.modo
 	var j := juego.jugador
 	var z := j.global_position.z
 	await tecla(KEY_W, 40)
@@ -31,31 +60,50 @@ func _initialize() -> void:
 	await esperar(40)
 	j.energia = 100.0
 	await tecla(KEY_E, 3)
-	revisar(j.energia < 100.0, "E lanza el Tiro Strike")
-	await tecla(KEY_M, 2)
+	revisar(j.energia < 100.0, "E lanza el especial")
+	await tecla(KEY_M)
 	revisar(juego.estado == Juego.PAUSA, "M pausa")
-	await tecla(KEY_M, 2)
+	await tecla(KEY_M)
 	revisar(juego.estado == Juego.JUGANDO, "M continúa")
-	await tecla(KEY_ESCAPE, 2)
-	await tecla(KEY_R, 2)
+	await tecla(KEY_ESCAPE)
+	await tecla(KEY_R)
 	revisar(juego.estado == Juego.JUGANDO and juego.jugador != j, "R reinicia desde la pausa")
-	print("FALLAS: %d" % fallas)
-	quit(fallas)
+	await tecla(KEY_M)
+	await tecla(KEY_T)
+	revisar(p.menu != null and p.modo == null and not paused, "T vuelve al menú")
 
-func tecla(cual: Key, cuadros: int) -> void:
-	for apretada in [true, false]:
-		var e := InputEventKey.new()
-		e.keycode = cual
-		e.physical_keycode = cual
-		e.pressed = apretada
-		Input.parse_input_event(e)
-		await esperar(cuadros if apretada else 2)
-
-func esperar(cuadros: int) -> void:
-	for i in cuadros:
-		await physics_frame
-		await process_frame
-
-func revisar(bien: bool, que: String) -> void:
-	fallas += int(not bien)
-	print(("ok    " if bien else "FALLA ") + que)
+	# Historia
+	await tecla(KEY_ENTER)
+	await tecla(KEY_ENTER)
+	await esperar(5)
+	revisar(p.modo is Capitulo1 and p.modo.estado == Juego.CINE, "la historia empieza con la introducción")
+	await tecla(KEY_ESCAPE)
+	await esperar(10)
+	revisar(p.modo.estado == Juego.DIALOGO, "Esc salta la introducción y empieza el diálogo")
+	for i in 8:
+		await tecla(KEY_ENTER)
+	revisar(p.modo.estado == Juego.JUGANDO, "Enter pasa los diálogos")
+	p.jugar_historia(1, false)
+	await esperar(20)
+	var h: Historia = p.modo
+	h.jugador.global_position = Mapa1.TABLERO_1 + Vector3(0, 0.1, -1)
+	await esperar(10)
+	var antes := h.jugador.energia
+	h.jugador.energia = 100.0
+	await tecla(KEY_E)
+	await esperar(20)
+	revisar(h.objetivo.contains("1/2") and h.jugador.energia == 100.0, "E usa el tablero y no gasta el especial")
+	h.jugador.recibir_danio(999.0, Vector3.ZERO)
+	await esperar(70)
+	revisar(h.estado == Juego.DERROTA, "se puede morir en la historia")
+	await tecla(KEY_ENTER)
+	await esperar(10)
+	revisar(p.modo != h and p.modo.tramo == 1 and p.modo.muertes == 1 and p.modo.estado == Juego.JUGANDO, "reintentar vuelve al punto de control")
+	await tecla(KEY_M)
+	await tecla(KEY_T)
+	await tecla(KEY_ENTER)
+	revisar(p.menu.opciones()[0] == "CONTINUAR", "el menú ofrece continuar")
+	await foto("continuar")
+	await tecla(KEY_ENTER)
+	await esperar(5)
+	revisar(p.modo is Capitulo1 and p.modo.tramo == 1, "continuar sigue desde el punto de control")

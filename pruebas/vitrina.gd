@@ -4,7 +4,7 @@ func _initialize() -> void:
 	var raiz := Node3D.new()
 	root.add_child(raiz)
 	var x := -5.2
-	for t in ["byte", "raptor", "crawler", "zyrak"]:
+	for t in ["jade", "bellum", "ferox", "vorr"]:
 		for k in 2:
 			var m := Modelo.new(t)
 			m.position = Vector3(x + k * 1.45, 0, 0)

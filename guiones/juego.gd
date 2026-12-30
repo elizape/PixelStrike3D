@@ -1,53 +1,55 @@
 class_name Juego
 extends Node3D
-## Estados de la partida, oleadas y puntaje.
+## Lo común a los modos: el mundo, el jugador, la pausa, las tropas y el puntaje.
+## Cada modo hereda de acá: arcade.gd e historia.gd.
 
-enum {INICIO, JUGANDO, PAUSA, DERROTA}
+signal pidio_salir
+signal pidio_reintentar
 
-const RUTA_RECORD := "user://record.cfg"
+enum {JUGANDO, PAUSA, DERROTA, VICTORIA, DIALOGO, CINE}
 
-var estado := INICIO
+var estado := JUGANDO
 var mundo := Node3D.new()              # todo lo que se borra al reiniciar
 var jugador: Jugador
+var personaje := "byte"
 var hud: Hud
 var sonido := Sonido.new()
+var musica := "musica_ciudad"
+var fondo := -6.0                      # más abajo de esto, se cayó del mapa
+var guardar := true                    # los tests no tocan lo guardado
 
-var oleada := 0
-var record := 0
-var record_previo := 0
 var xp := 0
 var bajas := 0
 var racha := 0
-var por_salir: Array[String] = []
-var total_oleada := 0
 var en_portal := 0                     # tropas que están por salir de un portal
-var guardar := true                    # los tests no tocan el récord
-
-var _escala := Ajustes.escala(1)
-var _espera := 0.0                     # s hasta la próxima tropa u oleada
-var _descansando := true
-var _con_powerup := -1
+var escala := Ajustes.escala(1)
 var _partida := 0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Ajustes.registrar_teclas()
-	var calle := Calle.new()
-	add_child(calle)
+	add_child(_escenario())
+	sonido.musica_inicial = musica
 	add_child(sonido)
 	mundo.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(mundo)
 	var capa := CanvasLayer.new()
 	add_child(capa)
-	hud = Hud.new()
+	hud = _crear_hud()
 	hud.juego = self
 	capa.add_child(hud)
-	var archivo := ConfigFile.new()
-	if archivo.load(RUTA_RECORD) == OK:
-		record = archivo.get_value("infinito", "oleada", 0)
 	_nueva_partida()
-	get_tree().paused = true
+	continuar()
+
+
+## Qué mapa usa. Lo define cada modo.
+func _escenario() -> Node3D:
+	return Node3D.new()
+
+
+func _crear_hud() -> Hud:
+	return Hud.new()
 
 
 func _nueva_partida() -> void:
@@ -55,154 +57,171 @@ func _nueva_partida() -> void:
 		mundo.remove_child(n)
 		n.queue_free()
 	_partida += 1
-	jugador = Jugador.new()
-	jugador.juego = self
-	jugador.position = Vector3(0, 0.05, 0)
-	mundo.add_child(jugador)
-	oleada = 0
 	xp = 0
 	bajas = 0
 	racha = 0
 	en_portal = 0
-	record_previo = record
-	por_salir.clear()
-	_descansando = true
-	_espera = 1.2
+	poner_jugador(personaje, Vector3(0, 0.05, 0), 0.0)
 
 
-func empezar() -> void:
-	if estado == DERROTA:
-		_nueva_partida()
+func poner_jugador(quien: String, lugar: Vector3, giro: float) -> void:
+	jugador = Jugador.new(quien)
+	jugador.juego = self
+	jugador.position = lugar
+	jugador.giro = giro
+	jugador.modelo.rotation.y = giro
+	mundo.add_child(jugador)
+
+
+# ============================================================================
+# Estados
+# ============================================================================
+func continuar() -> void:
 	estado = JUGANDO
 	get_tree().paused = false
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_capturar(true)
 
 
 func pausar() -> void:
 	estado = PAUSA
 	get_tree().paused = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_capturar(false)
+
+
+func reintentar() -> void:
+	_nueva_partida()
+	continuar()
+
+
+func derrota() -> void:
+	estado = DERROTA
+	hud.t_estado = 0.0
+	_capturar(false)
+	sonido.sonar(["derrota"], -4.0)
+
+
+func salir() -> void:
+	get_tree().paused = false
+	_capturar(false)
+	pidio_salir.emit()
+
+
+func _capturar(si: bool) -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if si else Input.MOUSE_MODE_VISIBLE
 
 
 func _notification(que: int) -> void:
-	if que == NOTIFICATION_APPLICATION_FOCUS_OUT and estado == JUGANDO and not jugador.bot.is_valid():
+	if que == NOTIFICATION_APPLICATION_FOCUS_OUT and estado == JUGANDO and jugador and not jugador.bot.is_valid():
 		pausar()
 
 
+static func es_entrar(evento: InputEvent) -> bool:
+	return evento.is_action_pressed("ui_accept") or (evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT)
+
+
 func _input(evento: InputEvent) -> void:
-	if evento is InputEventKey and evento.pressed and not evento.echo and evento.keycode == KEY_F11:
-		var completa := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if completa else DisplayServer.WINDOW_MODE_FULLSCREEN)
-		return
-	var entrar: bool = evento.is_action_pressed("ui_accept") or (evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT)
+	var vista := get_viewport()              # salir al menú saca este nodo del árbol
+	if _entrada(evento):
+		vista.set_input_as_handled()
+
+
+## Devuelve true si la tecla ya se usó.
+func _entrada(evento: InputEvent) -> bool:
 	match estado:
 		JUGANDO:
 			if evento.is_action_pressed("pausa"):
 				pausar()
-		INICIO:
-			if entrar:
-				_consumir()
-				empezar()
+				return true
 		PAUSA:
-			if entrar or evento.is_action_pressed("pausa"):
-				_consumir()
-				empezar()
-			elif evento.is_action_pressed("reiniciar"):
-				_nueva_partida()
-				empezar()
-		DERROTA:
-			if hud.t_estado > 0.8 and (entrar or evento.is_action_pressed("reiniciar")):
-				_consumir()
-				empezar()
-
-
-func _consumir() -> void:
-	get_viewport().set_input_as_handled()
+			if es_entrar(evento) or evento.is_action_pressed("pausa"):
+				continuar()
+				return true
+			if evento.is_action_pressed("reiniciar"):
+				reintentar()
+				return true
+			if evento.is_action_pressed("salir"):
+				salir()
+				return true
+		DERROTA, VICTORIA:
+			if hud.t_estado > 0.8:
+				if evento.is_action_pressed("salir") or (estado == VICTORIA and es_entrar(evento)):
+					salir()
+					return true
+				if es_entrar(evento) or evento.is_action_pressed("reiniciar"):
+					reintentar()
+					return true
+	return false
 
 
 # ============================================================================
-# Oleadas
+# Tropas
 # ============================================================================
 func enemigos() -> Array:
 	return get_tree().get_nodes_in_group("enemigos").filter(func(e): return e.vivo and not e.is_queued_for_deletion())
 
 
 func quedan() -> int:
-	return por_salir.size() + en_portal + enemigos().size()
+	return en_portal + enemigos().size()
 
 
-func _physics_process(dt: float) -> void:
-	if estado != JUGANDO:
-		return
-	_espera -= dt
-	if _descansando:
-		if _espera <= 0.0:
-			_empezar_oleada()
-	elif not por_salir.is_empty():
-		var maximo := mini(9, 4 + oleada / 3)
-		if _espera <= 0.0 and enemigos().size() + en_portal < maximo:
-			_lanzar(por_salir.pop_back())
-			_espera = randf_range(1.4, 2.4) * _escala.aparicion
-	elif quedan() == 0:
-		_descansando = true
-		_espera = Ajustes.DESCANSO
-		jugador.vida = minf(Ajustes.VIDA, jugador.vida + Ajustes.CURA_OLEADA)
-		hud.avisar("Oleada superada: +10 de vida", Color("8cff96"))
-
-
-func _empezar_oleada() -> void:
-	oleada += 1
-	_escala = Ajustes.escala(oleada)
-	por_salir = Ajustes.armar_oleada(oleada)
-	total_oleada = por_salir.size()
-	_con_powerup = randi() % total_oleada
-	_descansando = false
-	_espera = 1.8
-	var detalle := ""
-	for t in Ajustes.TROPAS:
-		if t[1] == oleada:
-			detalle = t[4] if oleada == 1 else "NUEVO: " + t[4]
-	hud.anunciar("OLEADA %d" % oleada, detalle)
-	sonido.sonar(["oleada"], -8.0)
-	if oleada > record:
-		record = oleada
-		if guardar:
-			var archivo := ConfigFile.new()
-			archivo.set_value("infinito", "oleada", record)
-			archivo.save(RUTA_RECORD)
-
-
-func _lanzar(tipo: String) -> void:
-	var lugares := Calle.ENTRADAS.filter(func(p): return p.distance_to(jugador.global_position) > 14.0)
-	lugares.sort_custom(func(a, b): return a.distance_to(jugador.global_position) < b.distance_to(jugador.global_position))
-	var base: Vector3 = lugares.slice(0, 4).pick_random()          # cerca, pero nunca encima
-	var hacia := (jugador.global_position - base).normalized()
-	var lugar := base + hacia.cross(Vector3.UP) * randf_range(-1.5, 1.5)
-	lugar.y = 0.05
-	var suelta := por_salir.size() == _con_powerup
+## Abre un portal y, cuando termina de abrirse, sale la tropa.
+func lanzar(tipo: String, lugar: Vector3, powerup := "") -> void:
 	Efectos.portal(mundo, lugar, jugador.global_position, Color("35e8e8"), 0.9)
 	en_portal += 1
 	var de_esta := _partida
 	get_tree().create_timer(0.9, false, true).timeout.connect(func():
-		if de_esta != _partida:               # se reinició mientras se abría
+		if de_esta != _partida:                 # se reinició mientras se abría
 			return
 		en_portal -= 1
-		var e := Enemigo.crear(self, tipo, lugar, _escala)
-		if suelta:
-			e.powerup = Ajustes.POWERUPS.keys().pick_random())
+		var e := Enemigo.crear(self, tipo, lugar, escala)
+		e.powerup = powerup)
 
 
 func enemigo_muerto(e: Enemigo) -> void:
 	bajas += 1
 	racha += 1
-	sumar_xp(roundi(e.datos.xp * _escala.xp), "")
+	sumar_xp(roundi(e.datos.xp * escala.xp), "")
 	if Ajustes.XP_RACHA.has(racha):
 		sumar_xp(Ajustes.XP_RACHA[racha], "¡Racha de %d!" % racha)
-	jugador.energia = minf(Ajustes.ENERGIA_MAX, jugador.energia + Ajustes.ENERGIA_OLEADA / total_oleada)
+	jugador.energia = minf(Ajustes.ENERGIA_MAX, jugador.energia + _energia_por_baja())
 	if e.powerup:
 		Item.crear(self, e.powerup, e.global_position)
 
 
+func enemigo_perdido(e: Enemigo) -> void:
+	e.queue_free()
+
+
+func _energia_por_baja() -> float:
+	return 8.0
+
+
+func hay_muralla(punto: Vector3) -> bool:
+	return get_tree().get_nodes_in_group("murallas").any(func(m): return m.cubre(punto))
+
+
+## Daño a todo lo que está cerca: barriles y ataques de área.
+func explotar(lugar: Vector3, radio: float, danio: float, al_jugador: float) -> void:
+	Efectos.estallar(mundo, lugar, Color("ff8a2a"), 40, 9.0, 0.24, 0.9)
+	Efectos.estallar(mundo, lugar, Color("ffe08a"), 16, 6.0, 0.18, 0.6)
+	Efectos.fogonazo(mundo, lugar, Color("ff8a2a"))
+	sonido.sonar(["explosion"], -5.0)
+	for e: Enemigo in enemigos():
+		if e.centro().distance_to(lugar) < radio:
+			e.recibir_danio(danio)
+	if jugador.global_position.distance_to(lugar) < radio:
+		jugador.recibir_danio(al_jugador, lugar)
+		jugador.sacudir(18.0)
+
+
+## La tecla E: devuelve true si había algo para usar. Lo define la historia.
+func usar() -> bool:
+	return false
+
+
+# ============================================================================
+# Puntaje
+# ============================================================================
 func sumar_xp(cuanto: int, motivo: String) -> void:
 	xp = maxi(0, xp + cuanto)
 	hud.avisar(("+%d XP  %s" if cuanto > 0 else "%d XP  %s") % [cuanto, motivo], Color("ffd93b") if cuanto > 0 else Color("ff6a5a"))
@@ -212,10 +231,3 @@ func golpe_recibido(desde: Vector3) -> void:
 	racha = 0
 	hud.golpe(desde)
 	sumar_xp(-Ajustes.XP_DISPARO_RECIBIDO, "")
-
-
-func derrota() -> void:
-	estado = DERROTA
-	hud.t_estado = 0.0
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	sonido.sonar(["derrota"], -4.0)

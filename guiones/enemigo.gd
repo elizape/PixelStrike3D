@@ -14,6 +14,9 @@ var vivo := true
 var powerup := ""                       # lo que suelta al morir
 var modelo: Modelo
 
+var dormido := false                    # espera a ver al jugador
+var aturdido := 0.0
+
 var _escala: Dictionary
 var _estado := BUSCA
 var _t_estado := 0.0
@@ -77,12 +80,25 @@ func _physics_process(dt: float) -> void:
 	var dist := al_jugador.length()
 	var frente := al_jugador / maxf(dist, 0.01)
 	_t_contacto -= dt
+	if dormido:
+		if dist < 24.0 and _ve_al_jugador():
+			dormido = false
+		modelo.animar(dt, 0.0, 1.0)
+		return
+	if aturdido > 0.0:
+		aturdido -= dt
+		_carga = -1.0
+		velocity = Vector3(0, velocity.y - 25.0 * dt, 0)
+		move_and_slide()
+		modelo.rotation.z = sin(aturdido * 20.0) * 0.06
+		return
 	var quiere := Vector3.ZERO
 	if jugador.vida > 0.0:
 		match tipo:
 			"raptor": quiere = _raptor(dt, dist, frente)
 			"crawler": quiere = _crawler(dt, dist, frente)
 			"zyrak": quiere = _zyrak(dt, dist, frente)
+			_: quiere = _jefe(dt, dist, frente)
 		if dist < datos.radio + 0.75 and absf(jugador.global_position.y - global_position.y) < 1.5 and _t_contacto <= 0.0 and _estado != MARCA:
 			_t_contacto = 1.1
 			modelo.retroceso = 1.0
@@ -91,8 +107,9 @@ func _physics_process(dt: float) -> void:
 		quiere += _separarse()
 	velocity = Vector3(quiere.x, velocity.y - 25.0 * dt, quiere.z)
 	move_and_slide()
-	if global_position.y < -4.0:
-		global_position = Calle.ENTRADAS.pick_random()
+	if global_position.y < juego.fondo:              # se cayó del mapa
+		juego.enemigo_perdido(self)
+		return
 	var mirar := _embestida if _estado in [MARCA, CORRE] else frente
 	if tipo == "crawler" and quiere.length() > 0.5:
 		mirar = quiere
@@ -182,6 +199,11 @@ func _apuntar_y_tirar(dt: float, puede: bool, aviso: float, forma: String) -> bo
 	return false
 
 
+## Los jefes tienen su propia conducta (ver jefe.gd).
+func _jefe(_dt: float, _dist: float, _frente: Vector3) -> Vector3:
+	return Vector3.ZERO
+
+
 # ============================================================================
 # Movimiento
 # ============================================================================
@@ -241,9 +263,17 @@ func _marcar_linea(largo: float) -> void:
 # ============================================================================
 # Daño
 # ============================================================================
+func aturdir(segundos: float) -> void:
+	aturdido = segundos
+	if is_instance_valid(_linea):
+		_linea.queue_free()
+	_estado = BUSCA
+
+
 func recibir_danio(cantidad: float) -> void:
 	if not vivo:
 		return
+	dormido = false
 	vida -= cantidad
 	modelo.destello()
 	juego.sonido.sonar(["impacto_1", "impacto_2", "impacto_3"], -10.0)
