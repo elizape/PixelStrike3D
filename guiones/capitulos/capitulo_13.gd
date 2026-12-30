@@ -91,6 +91,7 @@ func _colgar(segundos: float, largo: float) -> void:
 		_cam.global_position = _cam.global_position.lerp(meta, 1.0 if not _cam.current else 0.1)
 		_cam.look_at(Vector3(g.x * 0.5, g.y - 0.5, 0))
 		_cam.current = true
+		jugador.modelo.visible = false
 		jugador.vida = minf(jugador.vida_max, jugador.vida + dt * 1.5)
 		for c in 3:
 			if _calor[c] == 2 and absf(g.x - Mapa13.CARRILES[c]) < 2.9 and jugador.espera_esquive <= 0.0:

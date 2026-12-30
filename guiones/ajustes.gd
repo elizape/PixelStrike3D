@@ -121,7 +121,7 @@ const JEFES := {
 		xp = 450, color = Color("d0c0d8"), radio = 0.8, alto = 3.0, tam = 1.4, lejos = 16.0},
 	skarn = {vida = 750.0, danio = 10.0, contacto = 14.0, velocidad = 4.8, cadencia = 1.6, bala = 20.0,
 		xp = 500, color = Color("d8a83a"), radio = 0.8, alto = 3.0, tam = 1.4, lejos = 16.0, cerca = 8.0},
-	malgar = {vida = 1600.0, danio = 12.0, contacto = 20.0, velocidad = 4.4, cadencia = 1.6, bala = 18.0,
+	malgar = {vida = 1200.0, danio = 12.0, contacto = 20.0, velocidad = 4.4, cadencia = 1.6, bala = 18.0,
 		xp = 1200, color = Color("ff6a3a"), radio = 1.6, alto = 5.2, tam = 2.5, lejos = 17.0, cerca = 8.0},
 	sombra = {vida = 1300.0, danio = 12.0, contacto = 18.0, velocidad = 5.0, cadencia = 1.6, bala = 18.0,
 		xp = 800, color = Color("a05aff"), radio = 1.0, alto = 3.3, tam = 1.55, lejos = 17.0, cerca = 7.0},

@@ -148,3 +148,13 @@ func arbol(p: Vector3, alto := 7.0, material: Material = null) -> void:
 		var r := _bloque(p + Vector3(cos(a) * alto * 0.12, alto * (0.5 + i * 0.12), sin(a) * alto * 0.12), Vector3(0.2, 0.2, alto * 0.32), m)
 		r.look_at(p + Vector3(cos(a) * alto, alto * (0.85 + i * 0.12), sin(a) * alto))
 	pared(p + Vector3.UP * 1.5, Vector3(0.6, 3, 0.6))
+
+
+## Casa de huesos: la fachada con ventanas, columnas de fémur en las esquinas y cuernos arriba.
+func casa(x0: float, x1: float, z0: float, z1: float, y0: float, y1: float) -> void:
+	caja(x0, x1, y0, y1, z0, z1, _edificios[absi(int(x0 * 3 + z0 * 7)) % 4])
+	for x in [x0, x1]:
+		for z in [z0, z1]:
+			_bloque(Vector3(x, (y0 + y1) / 2.0, z), Vector3(0.9, y1 - y0 + 0.8, 0.9), hueso)
+			_bloque(Vector3(x, y1 + 0.4, z), Vector3(1.5, 0.9, 1.5), hueso)
+	_bloque(Vector3((x0 + x1) / 2, y1 + 0.2, (z0 + z1) / 2), Vector3(x1 - x0 + 0.6, 0.5, z1 - z0 + 0.6), hueso)

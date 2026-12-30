@@ -25,6 +25,8 @@ class Boca extends Escena:
 		var g: Vector3 = juego.mapa.grupo()
 		tomas[""] = [g + Vector3(8, 4, 15), g]
 		tomas.voz = tomas.byte
+		if juego._con_toma and juego.lineas and juego.lineas[0][0] in juego.mapa.gente:      # la cámara se hamaca con ellos
+			juego._toma = tomas[juego.lineas[0][0]]
 		tomas.skarn = [Mapa13.BALCON + Vector3(1.6, 1.6, 5.4), Mapa13.BALCON + Vector3(0, 2.4, 1)]
 
 	func patear() -> void:
@@ -33,7 +35,8 @@ class Boca extends Escena:
 	func _mover(dt: float) -> void:
 		var mapa: Mapa13 = juego.mapa
 		if cae < 0.0:
-			mapa.hamacar(sin(t * 0.8) * 0.12, dt)
+			mapa.giro_vel *= 1.0 - minf(1.0, dt * 1.5)
+			mapa.hamacar(sin(t * 0.8) * 0.05, dt)
 			if _patada >= 0.0:
 				_patada += dt
 				actores.skarn.piezas.pierna_d.rotation.x = 1.6 * sin(clampf(_patada - 0.6, 0.0, 0.5) * TAU)
@@ -85,8 +88,10 @@ class Pipo extends Escena:
 		pipo.look_at_from_position(_a, _a + r)
 		for q in quienes:
 			var p: Vector3 = actores[q].global_position + Vector3.UP * 1.2
-			tomas[q] = [p + r * 3.6 + Vector3.UP * 0.7 - _a.normalized() * 1.6, p]
+			var adentro := -(_a * Vector3(1, 0, 1)).normalized()
+			tomas[q] = [p + r * 3.6 + Vector3.UP * 0.7 + adentro * 1.6, p] if q == "iri" else [p + adentro * 3.4 + r * 1.2 + Vector3.UP * 0.6, p]
 		tomas[""] = [_a + r * 8.0 + Vector3.UP * 5.0 - _a.normalized() * 5.0, _a + Vector3.UP * 2.0]
+		lampara(_a + Vector3.UP * 5.0 - (_a * Vector3(1, 0, 1)).normalized() * 3.0, Color("ffb890"), 16, 2.6)
 		pipo.position = _de
 		pipo.set_meta("paso", 12.0)
 

@@ -2,7 +2,7 @@ class_name Principal
 extends Node
 ## Arranca el juego: muestra el menú y crea el modo elegido.
 
-const CAPITULOS := 13                    # hasta dónde llega la historia
+const CAPITULOS := 14                    # hasta dónde llega la historia
 
 var modo: Juego
 var menu: Menu

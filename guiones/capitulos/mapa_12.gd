@@ -38,16 +38,6 @@ func _ready() -> void:
 	clima(Color(1.0, 0.75, 0.4, 0.9), 90, Vector3(0.09, 0.09, 0.02), 1.0, Vector3(0.3, 0, 0.1))
 
 
-## Casa de huesos: la fachada con ventanas, columnas de fémur en las esquinas y cuernos arriba.
-func casa(x0: float, x1: float, z0: float, z1: float, y0: float, y1: float) -> void:
-	caja(x0, x1, y0, y1, z0, z1, _edificios[absi(int(x0 * 3 + z0 * 7)) % 4])
-	for x in [x0, x1]:
-		for z in [z0, z1]:
-			_bloque(Vector3(x, (y0 + y1) / 2.0, z), Vector3(0.9, y1 - y0 + 0.8, 0.9), hueso)
-			_bloque(Vector3(x, y1 + 0.4, z), Vector3(1.5, 0.9, 1.5), hueso)
-	_bloque(Vector3((x0 + x1) / 2, y1 + 0.2, (z0 + z1) / 2), Vector3(x1 - x0 + 0.6, 0.5, z1 - z0 + 0.6), hueso)
-
-
 func _mercado() -> void:
 	piso(-30, 30, -14, 46, 0, _adoquin)
 	# la cabeza de Gólgota, que rompió la muralla

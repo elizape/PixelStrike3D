@@ -782,6 +782,7 @@ func limpiar_balas() -> void:
 ## `fases`: [[qué parte de la vida le queda, diálogo]…]. Entre una y otra no se le puede pegar.
 func pelear(quien: Jefe, presentacion: Array, fases := []) -> void:
 	jefe = quien
+	objetivo = ""
 	quien.quieto = true
 	await esperar(0.6)
 	actores[quien.tipo] = quien

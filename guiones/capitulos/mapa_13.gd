@@ -79,9 +79,9 @@ func _grua() -> void:
 	caja(-8, 8, 40, 41.0, -24.6, -24, hueso)
 	craneo(Vector3(0, 36.4, -24), 2.4, 0.0)
 	_bloque(Vector3(0, 51.0, -14), Vector3(1.6, 1.8, 32), hueso)
-	for x in [-3, 3]:
-		var v := _bloque(Vector3(x * 0.6, 45.5, -26), Vector3(1.0, 12.5, 1.0), hueso)
-		v.rotation.z = -x * 0.09
+	for x in [-4, 4]:
+		var v := _bloque(Vector3(x * 1.1, 45.5, -26), Vector3(1.0, 12.5, 1.0), hueso)
+		v.rotation.z = x * 0.17
 	var rueda := _bloque(Vector3(0, 49.6, 0), Vector3(1.0, 2.2, 2.2), _color(Color("3a2a2a")))
 	rueda.rotation.x = PI / 4
 	for x in [-7, 7]:
@@ -171,7 +171,7 @@ func _chimenea() -> void:
 	luz.reparent(l)
 	luz.position = Vector3(0, 4, 0)
 	lava_chimenea = l
-	zona(AABB(c + Vector3(-14, -12, -14), Vector3(28, 66, 28)), {ambiente = Color("c87a6a"), energia = 0.5, sol = 0.05, densidad = 0.008})
+	zona(AABB(c + Vector3(-14, -12, -14), Vector3(28, 66, 28)), {ambiente = Color("d89080"), energia = 0.75, sol = 0.05, densidad = 0.008})
 
 
 func _borde() -> void:

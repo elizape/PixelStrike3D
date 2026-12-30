@@ -62,7 +62,7 @@ func recibir_danio(cantidad: float) -> void:
 		juego.sonido.sonar(["impacto_1"], -18.0, 1.6)
 		return
 	cantidad *= 1.5 if _cansado else 0.3 if juego is Historia and juego.a_oscuras else 1.0
-	if tipo == "sombra" and not rematar and cantidad >= vida:
+	if tipo in ["sombra", "malgar"] and not rematar and cantidad >= vida:
 		vida = 1.0
 		acorralado = true
 		intocable = true
