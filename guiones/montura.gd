@@ -13,6 +13,8 @@ var velocidad := 15.0
 var costado := 0.0
 var salto := 0.0
 var vel_salto := 0.0
+var tam := 2.8
+var pasajeros: Array = []                # los que van atrás: [modelo, lugar]
 var estorbos: Array = []                 # [avance, costado, alto, medio ancho]
 var _golpe := 0.0
 
@@ -29,12 +31,23 @@ static func crear(en: Historia, puntos: Array) -> Montura:
 
 
 func _ready() -> void:
-	modelo.scale = Vector3.ONE * 2.1
+	modelo.scale = Vector3.ONE * tam
 	add_child(modelo)
-	acompana.position = Vector3(0, 2.05, 0.9)
+	acompana.position = Vector3(0, 2.6, -1.1)
 	acompana.desarmar()
 	add_child(acompana)
 	acompana.poner_postura("sentado")
+
+
+## Suma a alguien atrás. Los lugares van de a dos, sobre el lomo y la cola.
+func subir(quien: String) -> void:
+	var m := Modelo.new(quien)
+	var i := pasajeros.size()
+	m.position = Vector3(-0.5 if i % 2 else 0.5, 0, 0.75 + (i / 2) * 0.85)
+	add_child(m)
+	m.desarmar()
+	m.poner_postura("sentado")
+	pasajeros.append(m)
 
 
 func rumbo(s: float) -> Vector3:
@@ -72,6 +85,9 @@ func mover(m: Dictionary, dt: float) -> void:
 	rotation = Vector3(0, atan2(-d.x, -d.z), 0)
 	modelo.rotation.x = clampf(vel_salto * 0.03, -0.25, 0.25) if salto > 0.0 else 0.0
 	modelo.animar(dt, velocidad, 15.0)
-	acompana.position.y = modelo.piezas.torso.position.y * 2.1 + 0.75
-	j.global_position = global_position + global_basis * Vector3(0, acompana.position.y, -0.15)
+	acompana.position.y = modelo.piezas.torso.position.y * tam + 0.34 * tam
+	for p: Modelo in pasajeros:
+		p.position.y = acompana.position.y - 0.1
+		p.animar(dt, 0.0, 6.0)
+	j.global_position = global_position + global_basis * Vector3(0, acompana.position.y, -0.1)
 	j.velocity = d * velocidad

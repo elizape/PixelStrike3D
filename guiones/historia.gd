@@ -347,6 +347,8 @@ func argolla() -> Argolla:
 			continue
 		if jugador.bot.is_valid():                          # las pruebas usan la que pide el guion
 			var sube: bool = gancho_pedido == null and marca != null and marca.y > jugador.global_position.y + 3.0 and a.llegada.y > jugador.global_position.y + 3.0 and a.llegada.distance_to(marca) < 14.0
+			if gancho_pedido != null and gancho_pedido.global_position.distance_to(ojos) > gancho_pedido.alcance:      # se cayó: de vuelta desde abajo
+				sube = a.llegada.y > jugador.global_position.y + 3.0
 			if a == gancho_pedido or sube:
 				return a
 			continue
@@ -500,8 +502,8 @@ func _subir_marea(dt: float) -> void:
 	n.global_position.y = minf(marea.tope, n.global_position.y + marea.vel * dt * clampf(falta / 9.0, 0.45, 2.2))
 	if falta < 0.25 and jugador._gancho.is_empty():
 		n.global_position.y -= 7.0
-		var firme: Vector3 = marea.get("vuelve", jugador.global_position + Vector3.UP * 2.0)
-		if marea.has("vuelve"):
+		var firme: Vector3 = apoyo if apoyo != null else jugador.global_position + Vector3.UP * 2.0
+		if apoyo != null:
 			jugador.global_position = firme
 			jugador.reset_physics_interpolation()
 			hud.fundir()
@@ -794,7 +796,10 @@ func pelear(quien: Jefe, presentacion: Array, fases := []) -> void:
 		jefe.quieto = true
 		limpiar_balas()
 		mirarse(jefe)
-		await hablar(f[1])
+		if f[1] is Callable:
+			await f[1].call()
+		else:
+			await hablar(f[1])
 		jefe.fase += 1
 		jefe.quieto = false
 		jugador.vida = minf(jugador.vida_max, jugador.vida + 25.0)
