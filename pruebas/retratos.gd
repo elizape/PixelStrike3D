@@ -2,7 +2,8 @@ extends SceneTree
 ## Saca las fotos de los personajes que no tienen sprite 2D: godot --path . -s pruebas/retratos.gd
 ## [modelo, nombre del retrato, tamaño, altura]
 const LISTA := [["bellum", "bellum"], ["ferox", "ferox"], ["civil_2", "vecina"], ["tuk", "tuk", 0.85, 0.1], ["iri", "iri", 0.85, 0.1], ["mon", "mon", 0.85, 0.1],
-	["vecino", "vecino", 0.85, 0.1], ["guardia", "guardia", 0.85, 0.1], ["drax", "drax", 0.72, 0.18], ["sarn", "sarn", 0.72, 0.18], ["oru", "oru", 0.62, 0.62], ["sombra", "sombra", 0.95, 0.0]]
+	["vecino", "vecino", 0.85, 0.1], ["guardia", "guardia", 0.85, 0.1], ["drax", "drax", 0.72, 0.18], ["sarn", "sarn", 0.72, 0.18], ["oru", "oru", 0.62, 0.62], ["sombra", "sombra", 0.95, 0.0],
+	["brandt", "brandt", 0.95, 0.0], ["klein", "klein", 0.9, 0.05], ["skarn", "skarn", 0.85, 0.05], ["malgar", "malgar", 0.72, 0.2], ["vieja", "vieja", 0.95, 0.0], ["demonio", "demonio", 0.9, 0.0], ["demonio_2", "demonio_2", 0.9, 0.0], ["civil_1", "civil_1", 0.95, 0.0], ["civil_2", "civil_2", 0.95, 0.0], ["civil_3", "civil_3", 0.95, 0.0]]
 
 
 func _initialize() -> void:

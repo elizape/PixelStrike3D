@@ -10,6 +10,7 @@ signal cuadro                          # cada paso de física, solo mientras se 
 signal dialogo_cerrado
 signal plano_cerrado
 signal hackeo_listo
+signal impulso_listo(freno: bool)
 signal pidio_seguir                    # al capítulo que viene
 
 const RUTA := "user://historia.cfg"
@@ -40,6 +41,16 @@ var equipo: Array = []                 # con quiénes se puede alternar con TAB
 var reserva := {}                      # quién -> [vida, energía] del que no se maneja
 var hackeo: Hackeo                     # el minijuego en curso
 var a_oscuras := false
+var caidos: Array = []                 # [tipo, lugar] de los últimos que cayeron: el brujo los levanta
+var ordenes: Array = []                # lo que se puede pedir con F: {lugar, quien, texto, hacer, radio, queda}
+var gancho_pedido: Argolla             # la que espera el guion
+var con_ruido := false                 # si importa cuánto ruido se hace
+var volumen := 0.0                     # radio del ruido de este momento, para el medidor
+var impulso_ahora: Array = []          # [quién, qué está por hacer, s que quedan, s en total]
+var marea := {}                        # la lava que sube: {nodo, vel, tope}
+var piedras := false                   # con F, Ferox tira una piedra
+var _t_piedra := 0.0
+var _t_ruido := 0.0
 var _firmes: Array = []                # los últimos lugares firmes por donde pasó
 var _t_firme := 0.0
 var _t_caida := -99.0
@@ -183,6 +194,9 @@ func _physics_process(dt: float) -> void:
 			jugador.velocity = Vector3.ZERO
 			jugador.reset_physics_interpolation()
 			jugador.recibir_danio(12.0, jugador.global_position)
+		_hacer_ruido(dt)
+		if marea:
+			_subir_marea(dt)
 		cuadro.emit()
 
 
@@ -276,7 +290,7 @@ func formar_equipo(quienes: Array) -> void:
 
 
 func relevar(a := "") -> bool:
-	if equipo.size() < 2 or jugador.nave:
+	if equipo.size() < 2 or jugador.nave or jugador.montura or jugador._gancho:
 		return false
 	var i := equipo.find(jugador.clave)
 	var nuevo: String = a if a else equipo[(i + 1) % equipo.size()]
@@ -311,6 +325,187 @@ func relevo() -> bool:
 			hud.avisar("¡%s te releva!" % Retratos.nombre(q), Ajustes.PERSONAJES[q].color)
 			return relevar(q)
 	return false
+
+
+# ----------------------------------------------------------------------------
+# Lo nuevo de la Parte 3: gancho, órdenes, ruido, impulsos y lava que sube
+# ----------------------------------------------------------------------------
+## La argolla que se puede enganchar ahora: la más cercana al centro de la vista.
+func argolla() -> Argolla:
+	var mejor: Argolla = null
+	var mejor_k := 0.72                                     # cuánto se puede desviar la mirada
+	var ojos := jugador.global_position + Vector3.UP * 1.6
+	var frente := -jugador.camara.global_basis.z
+	for a: Argolla in get_tree().get_nodes_in_group("argollas"):
+		var d := a.global_position - ojos
+		if not a.activa or d.length() > a.alcance or jugador.global_position.distance_to(a.llegada) < 3.0:
+			continue
+		if jugador.bot.is_valid():                          # las pruebas usan la que pide el guion
+			if a == gancho_pedido:
+				return a
+			continue
+		var k := frente.dot((a.global_position - jugador.camara.global_position).normalized())
+		if k > mejor_k:
+			var choque := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ojos, a.global_position - d.normalized() * 0.6, Bala.MUNDO))
+			if choque.is_empty():
+				mejor = a
+				mejor_k = k
+	return mejor
+
+
+## Subir por una fila de argollas, en orden. Marca siempre la que sigue.
+func trepar(cuales: Array, texto := "") -> void:
+	if texto:
+		objetivo = texto
+	for a: Argolla in cuales:
+		gancho_pedido = a
+		marca = a.global_position
+		await hasta(func(): return jugador.global_position.distance_to(a.llegada) < 3.2 and jugador._gancho.is_empty())
+	gancho_pedido = null
+	marca = null
+
+
+## Órdenes con F. `cuales`: [{lugar, quien, texto, hacer, queda}…]; sigue cuando se cumplieron todas.
+func mandar(cuales: Array, texto: String) -> void:
+	for o: Dictionary in cuales:
+		o.lista = false
+		o.dada = false
+		ordenes.append(o)
+	while true:
+		var faltan := cuales.filter(func(o): return not o.lista)
+		if faltan.is_empty():
+			break
+		objetivo = texto if cuales.size() == 1 else "%s (%d/%d)" % [texto, cuales.size() - faltan.size(), cuales.size()]
+		var sin_dar := faltan.filter(func(o): return not o.dada)
+		marca = sin_dar[0].lugar if sin_dar else null
+		await esperar(0.2)
+	marca = null
+	for o: Dictionary in cuales:
+		ordenes.erase(o)
+
+
+func orden() -> Dictionary:
+	for o: Dictionary in ordenes:
+		if not o.dada and jugador.global_position.distance_to(o.lugar) < o.get("radio", 11.0):
+			return o
+	return {}
+
+
+## F: el compañero va, lo hace y vuelve (o se queda cubriendo).
+func dar_orden() -> bool:
+	var o := orden()
+	if o.is_empty():
+		return false
+	if jugador.clave == o.quien and not relevar():
+		return true
+	var a: Aliado = null
+	for x: Aliado in aliados:
+		if x.clave == o.quien:
+			a = x
+	if a == null:
+		return false
+	o.dada = true
+	sonido.sonar(["clic"], -4.0, 0.8)
+	hud.avisar("%s: ¡voy!" % Retratos.nombre(o.quien), Ajustes.PERSONAJES[o.quien].color)
+	_cumplir(o, a)
+	return true
+
+
+func _cumplir(o: Dictionary, a: Aliado) -> void:
+	a.puesto = o.lugar
+	var fin := reloj + 6.0
+	await hasta(func(): return reloj > fin or not is_instance_valid(a) or a.global_position.distance_to(o.lugar) < 1.8)
+	if is_instance_valid(a) and a.global_position.distance_to(o.lugar) > 1.8:      # se trabó: aparece ahí
+		a.global_position = o.lugar
+		a.reset_physics_interpolation()
+	await esperar(o.get("tarda", 0.8))
+	if o.has("hacer"):
+		o.hacer.call()
+	if is_instance_valid(a) and not o.get("queda", false):
+		a.puesto = null
+	o.lista = true
+
+
+## Los Oyentes que estén a menos de `radio_` van para ahí.
+func ruido(lugar: Vector3, radio_: float) -> void:
+	volumen = maxf(volumen, radio_)
+	if con_ruido:
+		for o: Criatura in get_tree().get_nodes_in_group("oyentes"):
+			if o.vivo and o.global_position.distance_to(lugar) < radio_:
+				o.oir(lugar)
+
+
+func _hacer_ruido(dt: float) -> void:
+	_t_piedra -= dt
+	volumen = maxf(0.0, volumen - dt * 14.0)
+	if not con_ruido:
+		return
+	_t_ruido -= dt
+	if _t_ruido <= 0.0:
+		_t_ruido = 0.25
+		var paso := Vector2(jugador.velocity.x, jugador.velocity.z).length()
+		if jugador.esquivando > 0.0:
+			ruido(jugador.global_position, 11.0)
+		elif paso > 1.0:
+			ruido(jugador.global_position, 8.0 if paso > 4.0 else 1.8)
+
+
+## Ferox tira una piedra adonde se mira: el ruido va para allá.
+func tirar_piedra() -> void:
+	if _t_piedra > 0.0:
+		return
+	_t_piedra = 2.0
+	var a := jugador.punto_apuntado()
+	var ojos := jugador.global_position + Vector3.UP * 1.5
+	a = ojos + (a - ojos).limit_length(24.0)
+	var m := pieza(ojos, Color("b8b0a8"), 0.18)
+	var tw := m.create_tween()
+	tw.tween_method(func(k: float): m.position = ojos.lerp(a, k) + Vector3.UP * sin(k * PI) * 3.0, 0.0, 1.0, 0.8)
+	tw.tween_callback(func():
+		m.queue_free()
+		sonido.sonar(["impacto_1"], -2.0, 0.6)
+		Efectos.onda(mundo, a + Vector3.UP * 0.2, Color("d8d0c0"), 5.0)
+		ruido(a, 15.0))
+
+
+## Alguien está por mandarse una macana. Devuelve true si se lo frenó a tiempo con E.
+func impulso(quien: String, texto: String, segundos := 3.0) -> bool:
+	impulso_ahora = [quien, texto, segundos, segundos]
+	estado = IMPULSO
+	get_tree().paused = true
+	sonido.sonar(["latido"], 0.0, 1.2)
+	var freno: bool = await impulso_listo
+	impulso_ahora = []
+	estado = JUGANDO
+	get_tree().paused = false
+	hechos["freno_" + quien if freno else "dejo_" + quien] = true
+	return freno
+
+
+## La lava sube hasta `tope`. Si alcanza al jugador lo quema y baja un poco, para dar otra oportunidad.
+func subir_lava(nodo: Node3D, vel: float, tope: float) -> void:
+	marea = {nodo = nodo, vel = vel, tope = tope}
+
+
+func _subir_marea(dt: float) -> void:
+	var n: Node3D = marea.nodo
+	var falta := jugador.global_position.y - n.global_position.y
+	n.global_position.y = minf(marea.tope, n.global_position.y + marea.vel * dt * clampf(falta / 9.0, 0.45, 2.2))
+	if falta < 0.25 and jugador._gancho.is_empty():
+		n.global_position.y -= 7.0
+		var firme: Vector3 = marea.get("vuelve", jugador.global_position + Vector3.UP * 2.0)
+		if marea.has("vuelve"):
+			jugador.global_position = firme
+			jugador.reset_physics_interpolation()
+			hud.fundir()
+		jugador.recibir_danio(18.0, jugador.global_position + Vector3.FORWARD)
+		Efectos.estallar(mundo, jugador.global_position, Color("ff8a2a"), 30, 7.0, 0.2)
+
+
+func enemigo_muerto(e: Enemigo) -> void:
+	if e.datos.has("abaddon") and e.tipo not in ["brujo", "gargola"] and not e.has_meta("revivido"):
+		caidos = [[e.tipo, e.global_position]] + caidos.slice(0, 5)
+	super(e)
 
 
 ## Secuencia de teclas contra reloj. Se frena la acción.
@@ -397,6 +592,17 @@ func pasear(si := true, disfrazados := false) -> void:
 			q.modelo.encapuchar()
 		elif not si:
 			q.modelo.quitar_capa()
+
+
+## Cambia la ropa: otro modelo para el mismo personaje.
+func vestir(nodo: Node3D, que: String) -> void:
+	var giro: float = nodo.modelo.rotation.y
+	var sin: bool = nodo.modelo.sin_arma
+	nodo.modelo.free()
+	nodo.modelo = Modelo.new(que)
+	nodo.modelo.rotation.y = giro
+	nodo.add_child(nodo.modelo)
+	nodo.modelo.desarmar(sin)
 
 
 ## Pasar sin que lo vean. Si la sospecha se llena, vuelve al último refugio que pisó.
@@ -646,6 +852,7 @@ func _empezar_linea() -> void:
 	hud.empezar_linea()
 	for a: Aliado in aliados:
 		a.visible = true
+	jugador.modelo.visible = jugador.nave == null and jugador.vida > 0.0
 	var quien: String = lineas[0][0]
 	_t_toma = 0.0
 	if plano.has("escena"):
@@ -660,7 +867,16 @@ func _empezar_linea() -> void:
 		for q: String in quienes:
 			if is_instance_valid(quienes[q]):
 				_modelo_de(quienes[q]).habla = q == quien
-		_toma = _enfocar(quienes[quien] if is_instance_valid(quienes.get(quien)) else jugador, quien in quienes)
+		var foco: Node3D = quienes[quien] if is_instance_valid(quienes.get(quien)) else jugador
+		_toma = _enfocar(foco, quien in quienes)
+		for q in quienes.values() + aliados:                   # que nadie tape al que habla
+			if is_instance_valid(q) and q != foco:
+				var cabeza: Vector3 = q.global_position + Vector3.UP * 1.5
+				if Geometry3D.get_closest_point_to_segment(cabeza, _toma[0], _toma[1]).distance_to(cabeza) < 0.85:
+					if q == jugador:
+						jugador.modelo.visible = false
+					elif q is Aliado:
+						q.visible = false
 	if _toma:
 		_con_toma = true
 		_camara_cine.current = true
@@ -693,6 +909,7 @@ func _soltar_toma() -> void:
 		return
 	_con_toma = false
 	_toma = []
+	jugador.modelo.visible = jugador.nave == null and jugador.vida > 0.0
 	for q in [jugador] + actores.values():
 		if is_instance_valid(q):
 			var m := _modelo_de(q)
@@ -704,6 +921,10 @@ func _soltar_toma() -> void:
 
 
 func _process(dt: float) -> void:
+	if estado == IMPULSO:
+		impulso_ahora[2] -= dt
+		if impulso_ahora[2] <= 0.0:
+			impulso_listo.emit(false)
 	if estado == HACKEO:
 		hackeo.avanzar(dt)
 	if _con_toma and _toma:                               # se acerca de a poco mientras habla
@@ -751,6 +972,15 @@ func _entrada(evento: InputEvent) -> bool:
 					hackeo_listo.emit()
 				return true
 		return false
+	if estado == IMPULSO:
+		if evento.is_action_pressed("especial"):
+			impulso_listo.emit(true)
+			return true
+		return false
+	if estado == JUGANDO and evento.is_action_pressed("linterna") and numero > 8:
+		if not dar_orden() and piedras:
+			tirar_piedra()
+		return true
 	if estado == JUGANDO and evento.is_action_pressed("linterna"):
 		jugador.linterna.visible = not jugador.linterna.visible
 		sonido.sonar(["clic"], -10.0, 1.5)

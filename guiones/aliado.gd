@@ -45,6 +45,13 @@ func _ready() -> void:
 	add_child(modelo)
 
 
+## Dónde va cada uno: dos a los costados y el tercero atrás.
+func formacion() -> Vector3:
+	if juego.aliados.size() < 3:
+		return Vector3(2.0 * lado, 0, -1.6)
+	return [Vector3(2.1, 0, -1.4), Vector3(-2.1, 0, -1.4), Vector3(0.6, 0, -3.4)][juego.aliados.find(self) % 3]
+
+
 func _process(_dt: float) -> void:                 # si tapa la cámara, no se dibuja
 	visible = juego.estado != Juego.JUGANDO or not juego.jugador.camara.current or (global_position + Vector3.UP * 1.3).distance_to(juego.jugador.camara.global_position) > 2.0
 
@@ -57,7 +64,7 @@ func _physics_process(dt: float) -> void:
 		return
 	var jugador := juego.jugador
 	var frente := Vector3.FORWARD.rotated(Vector3.UP, jugador.giro)
-	var meta: Vector3 = puesto if puesto != null else jugador.global_position - frente * 1.6 + frente.cross(Vector3.UP) * 2.0 * lado
+	var meta: Vector3 = puesto if puesto != null else jugador.global_position + frente * formacion().z + frente.cross(Vector3.UP) * formacion().x
 	var falta := (meta - global_position) * Vector3(1, 0, 1)
 	var cerca := falta.length() < 1.2 and absf(meta.y - global_position.y) < 2.5
 	var quiere := Vector3.ZERO

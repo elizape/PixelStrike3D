@@ -101,6 +101,8 @@ func _del_modo(medio: Vector2) -> void:
 	var h: Historia = juego
 	if h.hackeo:
 		_dibujar_hackeo(h.hackeo, medio)
+	if h.impulso_ahora:
+		_dibujar_impulso(h.impulso_ahora, medio)
 	if h.equipo.size() > 1 and not h.jugador.nave:
 		_dibujar_reserva(h)
 	if h.sospecha > 0.0 and h.estado == Juego.JUGANDO:
@@ -127,6 +129,16 @@ func _del_modo(medio: Vector2) -> void:
 	if h.marca != null:
 		_rombo(h.marca)
 	var u := h.usable()
+	var arg := h.argolla()
+	if arg and h.jugador._gancho.is_empty():
+		_dibujar_argolla(arg)
+	var o := h.orden()
+	if o:
+		_texto("F: %s, %s" % [Retratos.nombre(o.quien).capitalize(), o.texto], 24, Ajustes.PERSONAJES[o.quien].color, medio + Vector2(0, 158))
+	elif h.piedras:
+		_texto("F: que Ferox tire una piedra adonde mirás", 18, GRIS, Vector2(medio.x, size.y - 130))
+	if h.con_ruido:
+		_dibujar_ruido(h.volumen)
 	if u:
 		_texto("E: " + u.texto, 26, DORADO, medio + Vector2(0, 120))
 	if h.jefe and is_instance_valid(h.jefe):
@@ -139,6 +151,38 @@ func _del_modo(medio: Vector2) -> void:
 		_texto(Retratos.nombre(_radio[0]) + ":", 20, Retratos.color(_radio[0]), Vector2(r.position.x + 18, r.position.y + 36), HORIZONTAL_ALIGNMENT_LEFT)
 		var ancho := _fuente.get_string_size(Retratos.nombre(_radio[0]) + ":  ", HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 		_texto(_radio[1], 20, Color.WHITE, Vector2(r.position.x + 18 + ancho, r.position.y + 36), HORIZONTAL_ALIGNMENT_LEFT)
+
+
+func _dibujar_impulso(i: Array, medio: Vector2) -> void:
+	_velo(0.4)
+	var color: Color = Ajustes.PERSONAJES[i[0]].color
+	_panel(Rect2(medio - Vector2(430, 120), Vector2(860, 230)), color)
+	_texto("IMPULSO", 24, GRIS, medio + Vector2(0, -80))
+	_texto(i[1], 32, color, medio + Vector2(0, -32))
+	_texto("E: frenarlo", 34, DORADO if fmod(_t, 0.4) < 0.28 else Color.WHITE, medio + Vector2(0, 24))
+	draw_rect(Rect2(medio + Vector2(-390, 56), Vector2(780, 18)), VACIO)
+	draw_rect(Rect2(medio + Vector2(-390, 56), Vector2(780.0 * maxf(0.0, i[2]) / i[3], 18)), color)
+	_texto("Dejalo y que sea lo que sea", 17, GRIS, medio + Vector2(0, 98))
+
+
+func _dibujar_argolla(a: Argolla) -> void:
+	var cam := juego.jugador.camara
+	if cam.is_position_behind(a.global_position):
+		return
+	var p := cam.unproject_position(a.global_position) * (size / get_viewport_rect().size)
+	draw_arc(p, 26.0 + sin(_t * 7.0) * 3.0, 0, TAU, 24, DORADO, 4.0)
+	_texto("Q", 28, DORADO, p + Vector2(0, 10))
+
+
+## Cuánto se escucha: verde despacio, rojo corriendo o tirando.
+func _dibujar_ruido(volumen: float) -> void:
+	var c := Vector2(size.x / 2.0 - 90, size.y - 172)
+	_texto("RUIDO", 16, GRIS, c + Vector2(-34, 14))
+	for i in 9:
+		var llega := volumen > i * 2.6 + 0.4
+		var alto := 8.0 + i * 2.2
+		draw_rect(Rect2(c + Vector2(i * 22, 16 - alto), Vector2(15, alto)), (Color8(110, 255, 140) if i < 1 else Color8(255, 210, 80) if i < 3 else Color8(255, 90, 70)) if llega else VACIO)
+	_texto("SHIFT: caminar despacio", 16, GRIS, c + Vector2(94, 38))
 
 
 func _texto_reintentar() -> String:

@@ -64,6 +64,17 @@ const ENEMIGOS := {
 		xp = 30, color = Color8(120, 200, 255), radio = 0.6, alto = 1.0, vuela = 2.6},
 	igneo = {vida = 5.0, danio = 4.0, contacto = 10.0, velocidad = 16.0, cadencia = 9.0, bala = 0.0,
 		xp = 35, color = Color8(255, 90, 20), radio = 0.8, alto = 1.6, como = "zyrak"},
+	# Abaddon (Parte 3): la conducta está en criatura.gd. `vista`: a cuánto se despierta
+	diablillo = {vida = 12.0, danio = 6.0, contacto = 6.0, velocidad = 5.6, cadencia = 9.0, bala = 0.0,
+		xp = 20, color = Color("ff5a3a"), radio = 0.42, alto = 1.5, tam = 0.74, abaddon = true},
+	cornudo = {vida = 70.0, danio = 10.0, contacto = 16.0, velocidad = 18.0, cadencia = 9.0, bala = 0.0,
+		xp = 60, color = Color("c85a3a"), radio = 0.95, alto = 2.0, tam = 1.3, abaddon = true},
+	gargola = {vida = 28.0, danio = 11.0, contacto = 8.0, velocidad = 6.0, cadencia = 9.0, bala = 0.0,
+		xp = 45, color = Color("9a9aa8"), radio = 0.6, alto = 2.0, vuela = -1.0, vista = 10.0, abaddon = true},
+	brujo = {vida = 38.0, danio = 9.0, contacto = 6.0, velocidad = 3.0, cadencia = 3.8, bala = 0.0,
+		xp = 70, color = Color("6aff5a"), radio = 0.55, alto = 2.2, abaddon = true},
+	oyente = {vida = 80.0, danio = 0.0, contacto = 20.0, velocidad = 8.0, cadencia = 9.0, bala = 0.0,
+		xp = 60, color = Color("d8c8b8"), radio = 0.85, alto = 2.1, tam = 1.15, vista = 0.0, abaddon = true},
 	caza = {vida = 20.0, danio = 8.0, contacto = 14.0, velocidad = 20.0, cadencia = 1.5, bala = 30.0,
 		xp = 40, color = Color8(255, 120, 60), radio = 1.5, alto = 1.6, vuela = 0.0},
 	asteroide = {vida = 30.0, danio = 0.0, contacto = 16.0, velocidad = 26.0, cadencia = 9.0, bala = 0.0,
@@ -104,6 +115,10 @@ const JEFES := {
 		xp = 400, color = Color("5abeff"), radio = 0.85, alto = 3.1, tam = 1.45},
 	sarn = {vida = 850.0, danio = 10.0, contacto = 16.0, velocidad = 5.2, cadencia = 1.6, bala = 22.0,
 		xp = 450, color = Color("d0c0d8"), radio = 0.8, alto = 3.0, tam = 1.4, lejos = 16.0},
+	skarn = {vida = 750.0, danio = 10.0, contacto = 14.0, velocidad = 4.8, cadencia = 1.6, bala = 20.0,
+		xp = 500, color = Color("d8a83a"), radio = 0.8, alto = 3.0, tam = 1.4, lejos = 16.0, cerca = 8.0},
+	malgar = {vida = 1600.0, danio = 12.0, contacto = 20.0, velocidad = 4.4, cadencia = 1.6, bala = 18.0,
+		xp = 1200, color = Color("ff6a3a"), radio = 1.6, alto = 5.2, tam = 2.5, lejos = 17.0, cerca = 8.0},
 	sombra = {vida = 1300.0, danio = 12.0, contacto = 18.0, velocidad = 5.0, cadencia = 1.6, bala = 18.0,
 		xp = 800, color = Color("a05aff"), radio = 1.0, alto = 3.3, tam = 1.55, lejos = 17.0, cerca = 7.0},
 }
@@ -111,7 +126,7 @@ const JEFES := {
 const TECLAS := {
 	adelante = KEY_W, atras = KEY_S, izquierda = KEY_A, derecha = KEY_D,
 	disparar = KEY_P, esquivar = KEY_SPACE, especial = KEY_E, pausa = KEY_M, reiniciar = KEY_R, salir = KEY_T,
-	relevar = KEY_TAB, linterna = KEY_F,
+	relevar = KEY_TAB, linterna = KEY_F, gancho = KEY_Q, despacio = KEY_SHIFT,
 	arriba = KEY_UP, abajo = KEY_DOWN,
 }
 

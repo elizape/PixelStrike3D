@@ -6,7 +6,7 @@ extends Node3D
 signal pidio_salir
 signal pidio_reintentar
 
-enum {JUGANDO, PAUSA, DERROTA, VICTORIA, DIALOGO, CINE, HACKEO}
+enum {JUGANDO, PAUSA, DERROTA, VICTORIA, DIALOGO, CINE, HACKEO, IMPULSO}
 
 var estado := JUGANDO
 var mundo := Node3D.new()              # todo lo que se borra al reiniciar
@@ -235,6 +235,11 @@ func relevo() -> bool:
 ## La tecla E: devuelve true si había algo para usar. Lo define la historia.
 func usar() -> bool:
 	return false
+
+
+## Algo sonó en ese lugar. Solo le importa a los Oyentes (ver historia.gd).
+func ruido(_lugar: Vector3, _radio: float) -> void:
+	pass
 
 
 # ============================================================================

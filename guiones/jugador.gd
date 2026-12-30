@@ -21,6 +21,9 @@ var desarmado := false                 # paseando: no dispara ni usa la especial
 var nave: MeshInstance3D               # si está puesta, vuela en vez de caminar
 var ventana := AABB()                  # por dónde puede volar
 var linterna := SpotLight3D.new()
+var montura: Montura                   # si está puesta, va montado
+var _gancho: Array = []                # [desde, hasta, punto de la argolla, s que lleva, s que dura]
+var _cable: MeshInstance3D
 var _brazo := SpringArm3D.new()
 var _hombro := 0.75                    # corrimiento de la cámara a la derecha
 var _enfriamiento := 0.0
@@ -92,7 +95,8 @@ func _mando() -> Dictionary:
 		return bot.call()
 	return {mover = Input.get_vector("izquierda", "derecha", "adelante", "atras"),
 		disparar = Input.is_action_pressed("disparar"), apuntar = Input.is_action_pressed("apuntar"),
-		esquivar = Input.is_action_just_pressed("esquivar"), especial = Input.is_action_just_pressed("especial")}
+		esquivar = Input.is_action_just_pressed("esquivar"), especial = Input.is_action_just_pressed("especial"),
+		gancho = Input.is_action_just_pressed("gancho"), despacio = Input.is_action_pressed("despacio")}
 
 
 func _physics_process(dt: float) -> void:
@@ -106,6 +110,15 @@ func _physics_process(dt: float) -> void:
 			efectos.erase(clave)
 	if nave:
 		_volar(m, dt)
+		return
+	if montura:
+		_montar(m, dt)
+		return
+	if _gancho:
+		_colgar(dt)
+		return
+	if m.get("gancho", false) and juego is Historia and juego.argolla():
+		enganchar(juego.argolla())
 		return
 	var hacia := Vector3(m.mover.x, 0, m.mover.y).rotated(Vector3.UP, giro)
 	if m.esquivar and espera_esquive <= 0.0:
@@ -125,7 +138,7 @@ func _physics_process(dt: float) -> void:
 		modelo.eje.rotation.x = -TAU * (1.0 - maxf(0.0, esquivando) / Ajustes.ESQUIVE_DURACION)
 	else:
 		modelo.eje.rotation.x = 0.0
-		var tope: float = datos.velocidad * (Ajustes.FRENO_APUNTANDO if m.apuntar else 1.0)
+		var tope: float = datos.velocidad * (Ajustes.FRENO_APUNTANDO if m.apuntar else 1.0) * (0.42 if m.get("despacio", false) else 1.0)
 		plano = Vector3(velocity.x, 0, velocity.z).move_toward(hacia * tope, dt * 60.0)
 		if m.especial and juego.usar():
 			pass                                  # había algo para usar cerca
@@ -159,6 +172,67 @@ func subir_a_la_nave(donde: AABB) -> void:
 	add_child(nave)
 	giro = 0.0
 	altura = 0.0
+
+
+## Clava el gancho en la argolla y va volando hasta donde lleva.
+func enganchar(a: Argolla) -> void:
+	_gancho = [global_position, a.llegada, a.global_position, 0.0, clampf(global_position.distance_to(a.llegada) / 26.0, 0.45, 1.1)]
+	_cable = MeshInstance3D.new()
+	_cable.mesh = BoxMesh.new()
+	_cable.mesh.size = Vector3(0.05, 0.05, 1)
+	_cable.material_override = Efectos.luz(Color("ffcf4a"))
+	juego.mundo.add_child(_cable)
+	juego.sonido.sonar(["rifle_5"], -8.0, 0.6)
+	juego.sonido.sonar(["esquive"], -6.0, 1.5)
+
+
+func _colgar(dt: float) -> void:
+	_gancho[3] += dt
+	esquivando = 0.1                           # en el aire no le pegan
+	var k := minf(1.0, _gancho[3] / _gancho[4])
+	var s := k * k * (3.0 - 2.0 * k)
+	var de: Vector3 = _gancho[0]
+	var a: Vector3 = _gancho[1]
+	global_position = de.lerp(a, s) + Vector3.UP * sin(s * PI) * (1.2 + maxf(0.0, a.y - de.y) * 0.25)
+	var d := a - de
+	modelo.rotation.y = lerp_angle(modelo.rotation.y, atan2(-d.x, -d.z), minf(1.0, dt * 14.0))
+	modelo.eje.rotation.x = -0.5 * sin(k * PI)
+	modelo.animar(dt, 0.0, 1.0)
+	var mano := global_position + Vector3.UP * 1.6
+	var punta: Vector3 = _gancho[2]
+	if mano.distance_to(punta) > 0.3 and absf(mano.direction_to(punta).y) < 0.995:
+		_cable.look_at_from_position((mano + punta) / 2.0, punta)
+		_cable.scale = Vector3(1, 1, mano.distance_to(punta))
+	velocity = Vector3.ZERO
+	if k >= 1.0:
+		_gancho = []
+		_cable.queue_free()
+		modelo.eje.rotation.x = 0.0
+		esquivando = 0.0
+	_apuntar_camara(false, dt)
+
+
+func subir_a(m: Montura) -> void:
+	montura = m
+	collision_mask = 0
+	modelo.poner_postura("sentado", true)
+
+
+func bajar() -> void:
+	montura = null
+	collision_mask = Bala.MUNDO
+	modelo.poner_postura("")
+
+
+func _montar(m: Dictionary, dt: float) -> void:
+	montura.mover(m, dt)
+	if m.especial and energia >= Ajustes.ENERGIA_MAX and clave != "ferox":
+		_especial()
+	elif m.disparar and _enfriamiento <= 0.0:
+		_disparar()
+	modelo.rotation.y = lerp_angle(modelo.rotation.y, montura.rotation.y, minf(1.0, dt * 10.0))
+	modelo.animar(dt, 0.0, 1.0)
+	_apuntar_camara(m.apuntar, dt)
 
 
 func _volar(m: Dictionary, dt: float) -> void:
@@ -201,7 +275,7 @@ func _ubicar_camara(cuanto: float) -> void:
 func _apuntar_camara(apunta: bool, dt: float) -> void:
 	var k := minf(1.0, dt * 12.0)
 	var lejos := Ajustes.CAMARA_APUNTANDO if apunta else Ajustes.CAMARA_DISTANCIA
-	_brazo.spring_length = lerpf(_brazo.spring_length, lejos + (6.0 if nave else 0.0), k)
+	_brazo.spring_length = lerpf(_brazo.spring_length, lejos + (6.0 if nave else 3.5 if montura else 0.0), k)
 	_hombro = lerpf(_hombro, 0.95 if apunta else 0.75, k)
 	camara.fov = lerpf(camara.fov, Ajustes.CAMPO_APUNTANDO if apunta else Ajustes.CAMPO_VISUAL, k)
 
@@ -238,6 +312,7 @@ func _disparar() -> void:
 	modelo.retroceso = 1.0
 	altura = minf(0.8, altura + 0.004)
 	juego.sonido.sonar(["rifle_1", "rifle_4", "rifle_5"], -11.0)
+	juego.ruido(global_position, 26.0)
 
 
 func _especial() -> void:

@@ -37,7 +37,7 @@ var carrera := false                    # Zyrak de una estampida: corre derecho 
 
 
 static func crear(en: Juego, que: String, lugar: Vector3, escala: Dictionary) -> Enemigo:
-	var e := Enemigo.new()
+	var e: Enemigo = Criatura.new() if Abaddon.CUERPOS.has(que) else Enemigo.new()
 	e.juego = en
 	e.tipo = que
 	e.datos = Ajustes.ENEMIGOS[que]
@@ -104,9 +104,13 @@ func _physics_process(dt: float) -> void:
 	var frente := al_jugador / maxf(dist, 0.01)
 	_t_contacto -= dt
 	if dormido:
-		if dist < 24.0 and _ve_al_jugador():
+		if dist < datos.get("vista", 24.0) and _ve_al_jugador():
 			dormido = false
-		modelo.animar(dt, 0.0, 1.0)
+		if tipo != "gargola":
+			modelo.animar(dt, 0.0, 1.0)
+		elif modelo.postura == "":
+			modelo.poner_postura("rodilla")
+			modelo.animar(dt, 0.0, 1.0)
 		return
 	if aturdido > 0.0:
 		aturdido -= dt

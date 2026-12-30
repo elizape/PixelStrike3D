@@ -42,7 +42,7 @@ func _init(que: String) -> void:
 	tipo = que
 	base = Bestiario.VARIANTES[que][0] if Bestiario.VARIANTES.has(que) else que
 	if not _mallas.has(tipo):
-		_mallas[tipo] = armar(tipo) if base == tipo and tipo not in Bestiario.COSAS else Bestiario.mallas(tipo)
+		_mallas[tipo] = Abaddon.mallas(tipo) if Abaddon.CUERPOS.has(tipo) else armar(tipo) if base == tipo and tipo not in Bestiario.COSAS else Bestiario.mallas(tipo)
 	eje = Node3D.new()
 	add_child(eje)
 	match _cuerpo():
@@ -92,7 +92,7 @@ static func armar(cual: String) -> Dictionary:
 
 
 func _cuerpo() -> String:
-	return "cosa" if tipo in Bestiario.COSAS else base if base in ["crawler", "zyrak"] else "humano"
+	return Abaddon.CUERPOS[tipo] if Abaddon.CUERPOS.has(tipo) else "cosa" if tipo in Bestiario.COSAS else base if base in ["crawler", "zyrak"] else "humano"
 
 
 func _pieza(nombre: String, padre: Node3D, lugar: Vector3, malla := "") -> void:

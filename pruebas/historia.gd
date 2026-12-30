@@ -56,6 +56,13 @@ func _initialize() -> void:
 				if juego.hackeo.completo():
 					juego.hackeo_listo.emit()
 			continue
+		if juego.estado == Juego.IMPULSO:
+			if t_linea > 1.2:
+				t_linea = 0.0
+				await foto("t%d_%03d_impulso" % [juego.tramo, int(t)])
+				var freno := OS.get_environment("FRENO")
+				juego.impulso_listo.emit(freno == "1" if freno else randf() < 0.5)
+			continue
 		if juego.estado in [Juego.DIALOGO, Juego.CINE]:
 			if t_linea > (1.4 if juego.estado == Juego.DIALOGO or not carpeta else 2.6):
 				if carpeta and not (juego.estado == Juego.DIALOGO and juego.hud.linea_completa() == false):
@@ -101,6 +108,13 @@ func mando() -> Dictionary:
 	_t_e -= 1.0 / 60.0
 	if j.nave:
 		return _volar(m)
+	if j.montura:
+		return _montar(m)
+	if juego.orden() and _t_e <= 0.0:
+		_t_e = 1.0
+		juego.dar_orden()
+	if juego.gancho_pedido and juego.argolla():
+		m.gancho = true
 	var peleando := pelear(juego, m) or _romper(m)
 	m.especial = m.especial and juego.usable() == null
 	var u := juego.usable()
@@ -170,6 +184,21 @@ func _ir(m: Dictionary, a: Vector3) -> void:
 	_desvio -= 1.0 / 60.0
 	d = d.rotated(Vector3.UP, -j.giro + (1.6 * _signo if _desvio > 0.0 else 0.0))
 	m.mover = Vector2(d.x, d.z).normalized()
+
+
+## Montado: esquiva los estorbos que vienen y salta los que cruzan todo el camino.
+func _montar(m: Dictionary) -> Dictionary:
+	pelear(juego, m)
+	var p := juego.jugador.montura
+	for e: Array in p.estorbos:
+		var falta: float = e[0] - p.avance
+		if falta > 0.0 and falta < 14.0 and absf(e[1] - p.costado) < e[3] + 1.2:
+			if e[3] > 3.0:
+				m.esquivar = falta < 5.0
+			else:
+				m.mover.x = 1.0 if e[1] < 0.0 or p.costado > e[1] and p.costado < Montura.ANCHO - 0.4 else -1.0
+			break
+	return m
 
 
 ## En la nave: le tira al más cercano y se corre de lo que le viene encima.

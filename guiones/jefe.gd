@@ -539,3 +539,119 @@ func _apagon() -> void:
 			return
 	juego.apagar_luz(false)
 	await cansarse(1.0)
+
+
+# ----------------------------------------------------------------------------
+# Abaddon
+# ----------------------------------------------------------------------------
+## Los que ya se llevaron: [cómo los llama, qué ataque deja ese nombre]
+const LISTA := [["Ubor de Talmat, el de las lanzas.", "lanzas"], ["Ninna de Oriel, la reina de las estrellas.", "estrellas"],
+	["Varro, el del martillo.", "martillo"], ["Dusk de Karn, señor de las jaurías.", "jauria"], ["Los reyes gemelos de Issil. Gritaron a la vez.", "gritos"]]
+const LISTA_NUESTRA := [["Byte Hunter.", "tiro"], ["Jade.", "pulso"], ["Bellum.", "muralla"], ["Arno Brandt.", "martillo"], ["Waldo Klein.", "gritos"]]
+
+var lista := LISTA
+var con_lista := true
+
+
+## Skarn lee un nombre y pelea con lo que ese nombre sabía hacer. Sin la lista queda a los manotazos.
+func _plan_skarn() -> void:
+	var orden_ := range(lista.size())
+	orden_.shuffle()
+	while true:
+		modo = "orbita"
+		await pausa(1.0 * ritmo())
+		if not con_lista:
+			await embestir(24.0, 20.0, 0.75)
+			await rafaga(4, 0.2, "fuego", 5.0)
+			await cansarse(1.8)
+			continue
+		var cual: Array = lista[orden_[_turno % orden_.size()]]
+		_turno += 1
+		if juego is Historia:
+			juego.radio("skarn", "«" + cual[0] + "»")
+		juego.sonido.sonar(["oleada"], -10.0, 0.6)
+		modo = "planta"
+		avisar(Color("ffcf4a"))
+		modelo.retroceso = 1.0
+		await pausa(0.8 * ritmo())
+		await _nombre(cual[1])
+		if _turno % 3 == 0:
+			await cansarse(1.8)
+
+
+func _nombre(cual: String) -> void:
+	match cual:
+		"lanzas":
+			for i in 2 if enojado() else 1:
+				franjas(6, 1.4, 4.2, 40.0, 1.0, Color("ffcf4a"))
+				await pausa(1.2)
+		"estrellas":
+			modo = "orbita"
+			await lluvia(9 if enojado() else 6, 0.32)
+		"martillo":
+			for i in 2 if enojado() else 1:
+				await saltar(3.8, datos.danio)
+				await pausa(0.5)
+		"jauria":
+			llamar(["diablillo", "diablillo", "diablillo"] + (["diablillo", "diablillo"] if enojado() else []), 3)
+			await rafaga(3, 0.3)
+		"gritos":
+			for i in 3 if enojado() else 2:
+				Peligro.onda(juego, global_position, 22.0, datos.danio, 10.0, Color("ffcf4a"))
+				await pausa(0.75)
+				abanico(5, 14.0, "fuego", randi_range(-3, 3), 7.0 * (i % 2))
+				await pausa(0.6)
+		"tiro":                                     # como el Tiro Strike: una línea ancha que atraviesa todo
+			for i in 3 if enojado() else 2:
+				var d := hacia_jugador()
+				Peligro.franja(juego, global_position, global_position + d * 36.0, 3.0, 0.85, datos.danio * 1.6, 0.0, Color("6af0ff"))
+				await pausa(1.0)
+		"pulso":
+			for i in 3:
+				Peligro.onda(juego, global_position, 24.0, datos.danio, 12.0, Color("8cff96"))
+				await pausa(0.7)
+		"muralla":
+			cubrirse(true)
+			modo = "acerca"
+			for i in 4:
+				abanico(2, 8.0, "fuego")
+				await pausa(0.7)
+			cubrirse(false)
+			await cansarse(1.2)
+
+
+## Rey Malgar. Fase 1: sentado, invita. Fase 2: se levanta con trono y todo. Fase 3: sobre la lava.
+func _plan_malgar() -> void:
+	var ultimo := ""
+	while true:
+		modo = "planta" if fase == 1 else "orbita"
+		await pausa(1.2 * ritmo())
+		var puede := ["monedas", "platos", "filas"] + (["invitados"] if refuerzos else [])
+		if fase > 1:
+			puede = ["monedas", "filas", "embestida", "maza", "platos"] + (["invitados"] if refuerzos and fase == 2 else [])
+		var cual: String = puede.filter(func(a): return a != ultimo).pick_random()
+		ultimo = cual
+		modo = "planta"
+		avisar(Color("ffcf4a"))
+		await pausa(0.5)
+		match cual:
+			"monedas":
+				for i in 2 + fase:
+					abanico(6, 11.0, "fuego", randi_range(-4, 4), 5.5 * (i % 2))
+					await pausa(0.7 * ritmo())
+			"platos":
+				await lluvia(6 + 2 * fase, 0.36, 11.0)
+			"filas":
+				for i in fase:
+					franjas(6, 2.4, 6.0, 44.0, 1.15, Color("ff5a1f"), 0.5)
+					await pausa(1.4)
+			"invitados":
+				llamar(["diablillo", "diablillo", "diablillo", "brujo"] if fase == 1 else ["cornudo"], 2)
+			"embestida":
+				await embestir(26.0, 19.0, 0.95)
+				await cansarse(2.0)
+			"maza":
+				for i in fase:
+					await saltar(4.6, datos.danio)
+					await pausa(0.55)
+				await cansarse(1.4)
