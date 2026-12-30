@@ -44,7 +44,7 @@ class Trono extends Escena:
 			m.desarmar()
 			m.poner_postura("sentado")
 		else:
-			juego.mapa.respaldo(m.piezas.torso, 0.42)
+			juego.mapa.espalda(m)
 		var quienes := [solo] if solo else LOS_CUATRO
 		for i in quienes.size():
 			var p := o + Vector3((i - (quienes.size() - 1) / 2.0) * 1.9, 0, 5.0 + (i % 2) * 0.7)
@@ -85,10 +85,10 @@ class Cadena extends Escena:
 	func _armar() -> void:
 		juego.mundo.visible = false
 		o.y = Mapa14.ALTURAS[2]
-		var m := actor("malgar", "malgar", o + Vector3(0, 0, -9), 180, "rodilla", 2.5)
+		var m := actor("malgar", "malgar_caido", o + Vector3(0, 0, -9), 180, "rodilla", 2.5)
 		m.desarmar()
 		m.poner_postura("rodilla")
-		juego.mapa.respaldo(m.piezas.torso, 0.42)
+		juego.mapa.espalda(m)
 		var lugares := {byte = Vector3(-1.0, 0, 2.0), jade = Vector3(-3.0, 0, 2.8), bellum = Vector3(1.2, 0, 3.0), ferox = Vector3(3.0, 0, 2.4), klein = Vector3(4.8, 0, 3.6), brandt = Vector3(0.4, 0, -1.6)}
 		for q: String in lugares:
 			actor(q, q, o + lugares[q], 0)
@@ -102,8 +102,8 @@ class Cadena extends Escena:
 		add_child(_corona)
 		for i in 6:
 			_bloque(o + Vector3(1.6 + sin(i * 2.0) * 1.2, 0.15, -6.0 + cos(i * 2.0) * 0.9), Vector3(0.5, 0.3, 0.22), _color(Color("ffc23a"))).reparent(_corona)
-		for i in 26:                                           # la cadena, alrededor del rey y hasta la mano de Brandt
-			var e := _bloque(Vector3.ZERO, Vector3(0.34, 0.12, 0.2) if i % 2 else Vector3(0.12, 0.34, 0.2), _color(Color("b09a80") if i % 2 else Color("86745f")))
+		for i in 46:                                           # la cadena, alrededor del rey y hasta la mano de Brandt
+			var e := _bloque(Vector3.ZERO, Vector3(0.5, 0.26, 0.16) if i % 2 else Vector3(0.44, 0.14, 0.28), _color(Color("d8d0c4") if i % 2 else Color("a8a094")))
 			e.visible = false
 			_eslabones.append(e)
 		_enlazar()
@@ -115,6 +115,7 @@ class Cadena extends Escena:
 		actores.brandt.rotation.y = PI
 		var p: Vector3 = actores.brandt.position
 		tomas.brandt = [p + Vector3(-0.8, 1.7, 3.0), p + Vector3(0, 1.45, 0)]
+		_enlazar()
 
 	func saltar() -> void:
 		_salta = 0.0
@@ -129,16 +130,17 @@ class Cadena extends Escena:
 	func _enlazar() -> void:
 		var m: Vector3 = actores.malgar.position
 		var b: Vector3 = actores.brandt.position + Vector3(0, 1.0, 0)
-		for i in 26:
+		for i in 46:
 			var p: Vector3
-			if i < 18:
-				var a := i * TAU / 9.0
-				p = m + Vector3(sin(a) * 1.75, 1.9 + i * 0.06, cos(a) * 1.5)
+			if i < 36:
+				var a := i * TAU / 18.0
+				p = m + Vector3(sin(a) * 1.9, 1.35 + i * 0.026, cos(a) * 1.75)
+				_eslabones[i].rotation.y = a
 			else:
-				var k := (i - 18) / 7.0
-				p = (m + Vector3(0.6, 2.2, 1.6)).lerp(b, k) + Vector3.DOWN * sin(k * PI) * 0.4
+				var k := (i - 36) / 9.0
+				p = (m + Vector3(0.6, 2.2, 1.7)).lerp(b, k) + Vector3.DOWN * sin(k * PI) * 0.4
+				_eslabones[i].rotation.y = PI / 2.0 + atan2(b.x - m.x, b.z - m.z)
 			_eslabones[i].position = p
-			_eslabones[i].rotation.y = i * 0.7
 
 	func _mover(dt: float) -> void:
 		if _salta >= 0.0:
@@ -168,11 +170,12 @@ class Renuncia extends Escena:
 	func _armar() -> void:
 		juego.mundo.visible = false
 		juego.mapa.sol.visible = false
-		cielo(Color("9ac8e8"), Color("dce8f8"), 0.55, 0.004, Color("bcd8ec"))
+		juego.mapa.chispas(false)
+		cielo(Color("9ac8e8"), Color("dce8f8"), 0.34, 0.004, Color("bcd8ec"))
 		boveda([Color("d8ecf4"), Color("b4d8ec"), Color("94c4e4"), Color("78aedc")], O)
 		var sol := DirectionalLight3D.new()
 		sol.rotation = Vector3(-0.9, 0.6, 0)
-		sol.light_energy = 0.9
+		sol.light_energy = 0.42
 		sol.shadow_enabled = true
 		add_child(sol)
 		var marmol := _material_pixel(Color("e0d6ca"), 3.0, 0.05)
@@ -185,9 +188,9 @@ class Renuncia extends Escena:
 			_bloque(O + Vector3(x, 4, -5), Vector3(0.14, 8, 0.14), _color(Color("c8c0b0")))
 			for k in 3:
 				_bloque(O + Vector3(x + 1.0, 7.4 - k * 0.55, -5), Vector3(2.0, 0.55, 0.08), _color([Color("3f82c8"), Color("ffd24a"), Color("c8443a")][k]))
-		_bloque(O + Vector3(0, 1.45, -3.4), Vector3(1.4, 1.3, 0.7), _color(Color("6a4a34")))
-		for x in [-0.3, 0, 0.3]:
-			_bloque(O + Vector3(x, 2.3, -3.5), Vector3(0.08, 0.4, 0.08), _color(Color("2a2a30")))
+		_bloque(O + Vector3(0, 1.45, -3.4), Vector3(1.4, 1.1, 0.7), _color(Color("6a4a34")))
+		for x in [-0.55, 0.55]:
+			_bloque(O + Vector3(x, 2.2, -3.5), Vector3(0.07, 0.3, 0.07), _color(Color("2a2a30")))
 		actor("klein", "klein", O + Vector3(0, 0.8, -4.4), 180, "firme")
 		for i in 4:
 			var a := actor(LOS_CUATRO[i], LOS_CUATRO[i], O + Vector3([-4.6, -3.2, 3.2, 4.6][i], 0.8, -6), 180)
@@ -199,6 +202,7 @@ class Renuncia extends Escena:
 
 	func _exit_tree() -> void:
 		juego.mapa.sol.visible = true
+		juego.mapa.chispas(true)
 
 
 ## La playa: cuatro reposeras y una vacía.
@@ -210,21 +214,22 @@ class Playa extends Escena:
 	func _armar() -> void:
 		juego.mundo.visible = false
 		juego.mapa.sol.visible = false
+		juego.mapa.chispas(false)
 		var c := [Color("ffd08a"), Color("ffb27a"), Color("ff9a7a"), Color("e87a8a"), Color("a86a9a"), Color("6a5a9a")]
 		if noche:
 			c = [Color("2a3a68"), Color("1e2c58"), Color("16224a"), Color("101a3c"), Color("0a1230"), Color("060c22")]
 			cielo(Color("0a1230"), Color("6a88c8"), 0.35, 0.006, Color("1a2850"))
 		else:
-			cielo(Color("ffb27a"), Color("ffd8c0"), 0.5, 0.0035, Color("ffc090"))
+			cielo(Color("ffb27a"), Color("ffd8c0"), 0.34, 0.0035, Color("ffc090"))
 		boveda(c, O)
 		astro(O + Vector3(-270, 34, -30), 13, Color("fff0b0") if not noche else Color("d8e4ff"), 3.0)
 		var sol := DirectionalLight3D.new()
 		sol.rotation = Vector3(-0.5, -1.35, 0)
 		sol.light_color = Color("ffd8a8") if not noche else Color("8aa8ff")
-		sol.light_energy = 0.75 if not noche else 0.3
+		sol.light_energy = 0.42 if not noche else 0.3
 		sol.shadow_enabled = true
 		add_child(sol)
-		var arena := _material_pixel(Color("d8b884"), 3.0, 0.07)
+		var arena := _material_pixel(Color("b8946a"), 3.0, 0.07)
 		_bloque(O + Vector3(22, -0.5, 0), Vector3(66, 1, 120), arena)
 		_bloque(O + Vector3(-14, -1.0, 0), Vector3(10, 1, 120), arena).rotation.z = 0.12
 		agua(O.x - 300, O.x - 9, O.z - 200, O.z + 200, O.y - 0.45, Color(0.12, 0.5, 0.62, 0.85) if not noche else Color(0.05, 0.14, 0.3, 0.9))
@@ -260,6 +265,7 @@ class Playa extends Escena:
 
 	func _exit_tree() -> void:
 		juego.mapa.sol.visible = true
+		juego.mapa.chispas(true)
 
 
 ## Después de los créditos: el volcán devuelve la corona.

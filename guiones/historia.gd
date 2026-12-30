@@ -62,6 +62,7 @@ var _region: NavigationRegion3D
 var _escena: Escena                    # el decorado que se está usando
 var _saltando := false
 var actores := {}                      # quién habla -> su nodo en el mapa, para enfocarlo
+var nuevos: Array = []                 # a quiénes se desbloqueó al terminar el capítulo
 var _toma: Array = []                  # [desde, mira] de la línea que se está diciendo
 var _t_toma := 0.0
 var _con_toma := false
@@ -133,7 +134,10 @@ func _contar() -> void:
 			hud.avisar("Punto de control", Color("82f0ff"))
 		await tramos[i].call()
 	await _cierre()
+	var antes: int = guardado().maximo
 	_guardar(numero + 1, 0)
+	if guardar:
+		nuevos = Ajustes.DESBLOQUEO.keys().filter(func(q): return Ajustes.DESBLOQUEO[q] > antes and Ajustes.DESBLOQUEO[q] <= numero + 1)
 	estado = VICTORIA
 	hud.t_estado = 0.0
 	objetivo = ""

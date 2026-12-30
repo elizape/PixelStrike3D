@@ -12,6 +12,9 @@ const PERSONAJES := {
 	jade = {nombre = "JADE", color = Color8(140, 255, 150), vida = 100.0, velocidad = 7.6, danio = 6.5, cadencia = 0.18,
 		bala = [70.0, 3.0], forma = "pistola", perdigones = 1, abanico = 0.8, especial = "PULSO",
 		detalle = "Dispara el doble de rápido. El Pulso borra las balas y aturde a todos los que están cerca."},
+	kratos = {nombre = "KRATOS", color = Color8(255, 90, 60), vida = 150.0, velocidad = 5.6, danio = 17.0, cadencia = 0.7,
+		bala = [40.0, 2.2], forma = "bola", perdigones = 1, abanico = 0.0, especial = "ESPADAZO",
+		detalle = "Aguanta más que nadie. Su bola de fuego explota y el Espadazo barre todo lo que tiene cerca, balas incluidas."},
 	bellum = {nombre = "BELLUM", color = Color8(255, 120, 110), vida = 120.0, velocidad = 6.2, danio = 6.0, cadencia = 0.75,
 		bala = [62.0, 0.32], forma = "perdigon", perdigones = 6, abanico = 4.0, especial = "MURALLA",
 		detalle = "Escopeta letal de cerca. La Muralla frena las balas y empuja a los enemigos."},
@@ -19,6 +22,11 @@ const PERSONAJES := {
 		bala = [42.0, 2.0], forma = "disco", perdigones = 1, abanico = 0.0, especial = "ESTAMPIDA",
 		detalle = "Su disco salta a otros dos enemigos. La Estampida atraviesa hasta cinco de una corrida."},
 }
+## Capítulo al que hay que llegar en la historia para usar a cada uno en el arcade.
+const DESBLOQUEO := {byte = 1, jade = 3, kratos = 5, bellum = 12, ferox = 14}
+const BOLA_RADIO := 3.2            # la bola de fuego de Kratos explota
+const ESPADAZO_RADIO := 7.5
+const ESPADAZO_DANIO := 55.0
 const FRENO_APUNTANDO := 0.53
 const PULSO_RADIO := 24.0
 const PULSO_ATURDE := 3.0

@@ -3,7 +3,7 @@ extends RefCounted
 ## Los modelos de la Parte 3: Brandt, Klein y la gente (y las bestias) de Abaddon.
 
 ## nombre -> esqueleto que usa para moverse
-const CUERPOS := {brandt = "humano", klein = "humano", skarn = "humano", malgar = "humano", vieja = "humano", demonio = "humano", demonio_2 = "humano",
+const CUERPOS := {brandt = "humano", klein = "humano", skarn = "humano", malgar = "humano", malgar_caido = "humano", vieja = "humano", demonio = "humano", demonio_2 = "humano",
 	diablillo = "humano", brujo = "humano", gargola = "humano", cornudo = "zyrak", oyente = "crawler",
 	byte_playa = "humano", jade_playa = "humano"}
 
@@ -198,15 +198,21 @@ static func _skarn() -> Dictionary:
 
 
 ## Rey Malgar: tres mil años de comer bien.
-static func _malgar() -> Dictionary:
+## Después de la pelea, con la corona rota.
+static func _malgar_caido() -> Dictionary:
+	return _malgar(false)
+
+
+static func _malgar(corona := true) -> Dictionary:
 	var piel := Color("a83a2a")
 	var manto := Color("4a1a3a")
 	var oro := Color("ffc23a")
 	var cabeza := _cabeza_demonio(piel, Color("fff06a"))
 	cabeza.caja_redonda(_v(-7, -4, -7), _v(7, 3, 3), piel.lightened(0.08)).caja(_v(-4, 0, -8), _v(4, 0, -8), Color("3a1010"))
 	_cuernos(cabeza, 6, 14, Color("e8d8b0"), 2)
-	cabeza.caja(_v(-6, 11, -6), _v(6, 13, 6), oro)
-	for i in 4:
+	if corona:
+		cabeza.caja(_v(-6, 11, -6), _v(6, 13, 6), oro)
+	for i in 4 if corona else 0:
 		cabeza.caja(_v(-6 + i * 4, 14, -6), _v(-6 + i * 4, 17, -6), oro).caja(_v(-6 + i * 4, 15, -7), _v(-6 + i * 4, 15, -7), Color("ff4a4a"), true)
 	var torso := Voxel.new().elipsoide(Vector3(0, 5, -1), Vector3(11, 9, 8), piel).caja_redonda(_v(-13, 7, -5), _v(13, 14, 7), manto)
 	torso.caja(_v(-11, -10, 5), _v(11, 12, 8), manto).caja(_v(-2, 8, -8), _v(2, 12, -6), oro).caja(_v(-1, 9, -9), _v(1, 11, -9), Color("ff5a2a"), true)

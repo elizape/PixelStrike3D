@@ -2,12 +2,13 @@ class_name Menu
 extends Node3D
 ## Menú principal, con el cruce de Nova Baires de fondo y el personaje elegido adelante.
 
-const PERSONAJES := ["byte", "jade", "bellum", "ferox"]
+const PERSONAJES := ["byte", "jade", "kratos", "bellum", "ferox"]
 const CONTROLES := [["W A S D", "moverse"], ["Mouse", "mirar"], ["Clic izquierdo o P", "disparar"], ["Clic derecho", "apuntar"],
-	["Espacio", "esquivar"], ["E", "usar lo que está cerca / habilidad especial"], ["M o Esc", "pausa"], ["F11", "pantalla completa"]]
+	["Espacio", "esquivar"], ["E", "usar lo que está cerca / habilidad especial"], ["Q", "gancho, cuando se marca una argolla"], ["TAB", "relevarse con otro del equipo"],
+	["F", "dar una orden / linterna"], ["SHIFT", "caminar despacio, sin ruido"], ["M o Esc", "pausa"], ["F11", "pantalla completa"]]
 
 const TITULOS := ["PRIMER CONTACTO", "EL NIDO", "LA JAURÍA", "EL TRONO DE FUEGO", "LA NAVE EQUIVOCADA", "LOS EXTRANJEROS", "CERO SIGILO",
-	"EL QUE VOLVIÓ DE LAS SOMBRAS", "VACACIONES", "ABADDON", "LA CIUDAD DE HUESO", "LAS MINAS", "EL VOLCÁN", "EL REY DE ABADDON"]
+	"EL QUE VOLVIÓ DE LAS SOMBRAS", "TRES AÑOS, DOS REPOSERAS", "UN VIAJE LARGO Y CORTO", "TERRENO AJENO", "LOS INVITADOS", "LA GRAN BOCA", "EL QUE CUENTA"]
 
 var principal: Principal
 var pagina := "inicio"
@@ -41,6 +42,16 @@ func _poner_modelo() -> void:
 		_modelo.queue_free()
 	_modelo = Modelo.new(PERSONAJES[elegido])
 	add_child(_modelo)
+	if not disponible(PERSONAJES[elegido]):          # todavía no: se ve la silueta
+		var negro := StandardMaterial3D.new()
+		negro.albedo_color = Color("14101e")
+		negro.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		for m: MeshInstance3D in _modelo.find_children("*", "MeshInstance3D", true, false):
+			m.material_override = negro
+
+
+static func disponible(quien: String) -> bool:
+	return Historia.guardado().maximo >= Ajustes.DESBLOQUEO[quien]
 
 
 func opciones() -> Array:
@@ -147,6 +158,9 @@ func _elegir() -> void:
 			else:
 				principal.jugar_historia.call_deferred(indice + 1)
 		"personajes":
+			if not disponible(PERSONAJES[elegido]):
+				$Sonido.sonar(["impacto_1"], -8.0, 0.6)
+				return
 			principal.jugar_arcade.call_deferred(PERSONAJES[elegido])
 		"controles":
 			_ir("inicio")
@@ -179,11 +193,11 @@ class Lienzo extends Hud:
 			_dibujar_personaje()
 			return
 		if menu.pagina == "controles":
-			_panel(Rect2(100, 330, 860, 430), CIAN)
+			_panel(Rect2(100, 330, 900, 480), CIAN)
 			for i in CONTROLES.size():
-				_texto(CONTROLES[i][0], 23, DORADO, Vector2(135, 385 + i * 47), HORIZONTAL_ALIGNMENT_LEFT)
-				_texto(CONTROLES[i][1], 23, Color.WHITE, Vector2(420, 385 + i * 47), HORIZONTAL_ALIGNMENT_LEFT)
-			_texto("Enter: volver", 22, ENERGIA, Vector2(110, 810), HORIZONTAL_ALIGNMENT_LEFT)
+				_texto(CONTROLES[i][0], 21, DORADO, Vector2(135, 372 + i * 37), HORIZONTAL_ALIGNMENT_LEFT)
+				_texto(CONTROLES[i][1], 21, Color.WHITE, Vector2(420, 372 + i * 37), HORIZONTAL_ALIGNMENT_LEFT)
+			_texto("Enter: volver", 22, ENERGIA, Vector2(110, 850), HORIZONTAL_ALIGNMENT_LEFT)
 			return
 		var ops := menu.opciones()
 		for i in ops.size():
@@ -200,8 +214,16 @@ class Lienzo extends Hud:
 		var r := Rect2(size.x - 760, 250, 660, 470)
 		_panel(r, d.color)
 		var p := r.position
+		var quien: String = PERSONAJES[menu.elegido]
+		if not Menu.disponible(quien):
+			_texto("???", 46, d.color, p + Vector2(34, 68), HORIZONTAL_ALIGNMENT_LEFT)
+			_texto("BLOQUEADO", 34, Color.WHITE, p + Vector2(34, 190), HORIZONTAL_ALIGNMENT_LEFT)
+			_texto("Terminá el capítulo %d de la historia" % (Ajustes.DESBLOQUEO[quien] - 1), 24, ENERGIA, p + Vector2(34, 240), HORIZONTAL_ALIGNMENT_LEFT)
+			_texto("para jugar con este personaje.", 24, ENERGIA, p + Vector2(34, 274), HORIZONTAL_ALIGNMENT_LEFT)
+			_texto("A / D: cambiar     Esc: volver", 21, GRIS, Vector2(r.get_center().x, 770))
+			return
 		_texto(d.nombre, 46, d.color, p + Vector2(34, 68), HORIZONTAL_ALIGNMENT_LEFT)
-		var barras := [["VIDA", d.vida / 120.0], ["VELOCIDAD", d.velocidad / 8.4],
+		var barras := [["VIDA", d.vida / 150.0], ["VELOCIDAD", d.velocidad / 8.4],
 			["DAÑO", d.danio * d.perdigones / d.cadencia / 48.0], ["ALCANCE", minf(1.0, d.bala[0] * d.bala[1] / 90.0)]]
 		for i in barras.size():
 			_texto(barras[i][0], 21, Color.WHITE, p + Vector2(34, 130 + i * 44), HORIZONTAL_ALIGNMENT_LEFT)

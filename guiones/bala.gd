@@ -12,6 +12,7 @@ var velocidad := Vector3.ZERO
 var danio := 0.0
 var del_jugador := false
 var rebotes := 0                       # el disco de Ferox salta a otro enemigo
+var explota := 0.0                     # radio de la explosión, si explota
 var especial := false                  # Tiro Strike: atraviesa a todos los de su camino
 var color := Color.WHITE
 var _vida := 3.0
@@ -30,6 +31,7 @@ static func crear(en: Juego, desde: Vector3, vel: Vector3, danio_: float, del_ju
 		fusil = [Color("ffb52e"), Vector3(0.09, 0.09, 0.9)],
 		plasma = [Color("d050ff"), Vector3(0.2, 0.2, 0.75)],
 		fuego = [Color("ff7a1e"), Vector3(0.42, 0.42, 0.42)],
+		bola = [Color("ff7a1e"), Vector3(0.5, 0.5, 0.5)],
 		acido = [Color("9cff3a"), Vector3(0.5, 0.5, 0.5)],
 		laser = [Color("ff3a4a"), Vector3(0.12, 0.12, 1.6)],
 		pistola = [Color("8cff96"), Vector3(0.1, 0.1, 0.55)],
@@ -39,6 +41,7 @@ static func crear(en: Juego, desde: Vector3, vel: Vector3, danio_: float, del_ju
 	}[forma]
 	b.color = datos[0]
 	b.rebotes = 2 if forma == "disco" else 0
+	b.explota = Ajustes.BOLA_RADIO if forma == "bola" else 0.0
 	for k in 2:                         # un núcleo claro adentro de una funda de color
 		var m := MeshInstance3D.new()
 		var caja := BoxMesh.new()
@@ -91,6 +94,8 @@ func _physics_process(dt: float) -> void:
 				if quien is Enemigo and rebotes > 0 and _rebotar(quien, choque.position):
 					return
 			Efectos.estallar(juego.mundo, choque.position, color, 6, 3.0, 0.07)
+			if explota > 0.0:
+				_explotar(quien, choque.position)
 			queue_free()
 			return
 	global_position = hasta
@@ -98,6 +103,14 @@ func _physics_process(dt: float) -> void:
 	if _estela <= 0.0 and (especial or color == Color("ff7a1e")):
 		_estela = 0.045
 		Efectos.estallar(juego.mundo, global_position, color, 3, 1.2, 0.13 if not especial else 0.2, 0.35)
+
+
+func _explotar(tocado: Object, lugar: Vector3) -> void:
+	Efectos.estallar(juego.mundo, lugar, color, 18, 6.0, 0.2, 0.5)
+	juego.sonido.sonar(["explosion"], -16.0, 1.5)
+	for e: Node3D in juego.enemigos() + juego.blancos():
+		if e != tocado and e.centro().distance_to(lugar) < explota:
+			e.recibir_danio(danio * 0.6)
 
 
 ## Busca al enemigo más cercano que no haya tocado y sale para ese lado.

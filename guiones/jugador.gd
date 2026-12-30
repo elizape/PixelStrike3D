@@ -322,6 +322,27 @@ func _especial() -> void:
 		"jade": _pulso()
 		"bellum": _muralla()
 		"ferox": _estampida()
+		"kratos": _espadazo()
+
+
+## Kratos: un giro con la espada que golpea a todos los que están cerca y borra las balas.
+func _espadazo() -> void:
+	esquivando = maxf(esquivando, 0.4)
+	for n in juego.mundo.get_children():
+		if n is Bala and not n.del_jugador and n.global_position.distance_to(global_position) < Ajustes.ESPADAZO_RADIO:
+			n.queue_free()
+	for e: Node3D in juego.enemigos() + juego.blancos():
+		if e.centro().distance_to(global_position + Vector3.UP) < Ajustes.ESPADAZO_RADIO:
+			e.recibir_danio(Ajustes.ESPADAZO_DANIO)
+			if e is Enemigo and is_instance_valid(e) and e.vivo:
+				e.aturdir(1.2)
+	for i in 14:
+		var a := i * TAU / 14.0
+		Efectos.estallar(juego.mundo, global_position + Vector3(sin(a) * 3.6, 1.0, cos(a) * 3.6), Color("ff7a1e"), 5, 3.0, 0.16, 0.5)
+	Efectos.onda(juego.mundo, global_position + Vector3.UP * 0.8, Color("ff5a3c"), Ajustes.ESPADAZO_RADIO)
+	modelo.retroceso = 1.5
+	sacudir(16.0)
+	juego.sonido.sonar(["especial"], -6.0, 0.7)
 
 
 ## Jade: borra las balas enemigas y aturde a los que están cerca.

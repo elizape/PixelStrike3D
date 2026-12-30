@@ -118,8 +118,11 @@ func _del_modo(medio: Vector2) -> void:
 		_texto(h.nombre, 34, Color.WHITE, medio + Vector2(0, -70))
 		_texto(_resumen(), 28, ENERGIA, medio + Vector2(0, 0))
 		_texto("Cristales: %d" % h.cristales + ("     Chapas del escuadrón: %d de 3" % h.chapas if h.hay_chapas else ""), 26, Color.WHITE, medio + Vector2(0, 45))
+		if h.nuevos:
+			var nombres := " Y ".join(h.nuevos.map(func(q): return Ajustes.PERSONAJES[q].nombre))
+			_texto("NUEVO EN EL ARCADE: " + nombres, 30, Ajustes.PERSONAJES[h.nuevos[-1]].color, medio + Vector2(0, 92))
 		if fmod(_t, 1.0) < 0.65:
-			_texto(("Enter: capítulo %d     T: volver al menú" % (h.numero + 1) if h.numero < Principal.CAPITULOS else "Enter: volver al menú"), 26, Color.WHITE, medio + Vector2(0, 130))
+			_texto(("Enter: capítulo %d     T: volver al menú" % (h.numero + 1) if h.numero < Principal.CAPITULOS else "Enter: volver al menú"), 26, Color.WHITE, medio + Vector2(0, 150))
 		return
 	if h.estado != Juego.JUGANDO:
 		return

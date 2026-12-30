@@ -31,12 +31,25 @@ func _altavoces() -> void:
 	corazones([Vector3(-27, 0, 16), Vector3(27, 0, 20), Vector3(28, 8, -4)])
 	cristales_en([Vector3(-27, 0, -10), Vector3(26, 0, -14), Vector3(28, 8, 12), Vector3(-18, 0, 32), Vector3(18, 0, 32)])
 	barriles([Vector3(-10, 0, 4), Vector3(8, 0, 12), Vector3(-20, 0, -14), Vector3(14, 0, 26)])
+	var parados: Array = []                                    # Klein y Brandt acompañan hasta la tribuna
+	for x in [["klein", Vector3(-3.4, 0.05, 27.5)], ["brandt", Vector3(-4.6, 0.05, 28.4)]]:
+		var m := Modelo.new(x[0])
+		m.position = x[1]
+		m.rotation.y = -2.5
+		mundo.add_child(m)
+		m.desarmar()
+		actores[x[0]] = m
+		parados.append(m)
 	await hablar([
 		["klein", "Necesito que me escuche toda la ciudad. En campaña uso cuarenta altavoces."],
 		["jade", "Hay tres. Están apagados."],
 		["klein", "Con tres alcanza. Esta vez no hay que repetirlo."],
 		["byte", "Presidente, ¿está seguro? Si sube ahí, lo ve todo el mundo."],
 		["klein", "Hunter, es lo único que sé hacer. Que por una vez sirva."]])
+	for m: Modelo in parados:
+		m.queue_free()
+	actores.erase("klein")
+	actores.erase("brandt")
 	apostar([["cornudo", Vector3(-6, 0.05, -4)], ["diablillo", Vector3(-16, 0.05, 2)], ["diablillo", Vector3(-22, 0.05, 0)], ["diablillo", Vector3(-15, 0.05, 10)], ["brujo", Vector3(4, 0.05, -14)]])
 	await usar_todos([[Mapa14.ALTAVOCES[0] + Vector3(1.6, 0, 0), "conectar el altavoz", func(): pass]], "Conectá el primer altavoz")
 	await hackear(5, 6.0, "ALTAVOZ")
@@ -230,7 +243,7 @@ func _se_hunde(i: int) -> void:
 	if i == 1:
 		await mostrar({escena = e, dialogo = [["malgar", "Tienen razón. Es de mala educación pelear sentado."]]})
 		e.actores.malgar.poner_postura("")
-		mapa.respaldo(e.actores.malgar.piezas.torso, 0.42)
+		mapa.espalda(e.actores.malgar)
 		if is_instance_valid(mapa.trono):
 			mapa.trono.visible = false
 		await mostrar({escena = e, segundos = 4.0, sonido = "zyrak", texto = "El trono no era un trono. Era la espalda.", camara = [b + Vector3(-5, 1.6, 0), b + Vector3(0, 4, -11), b + Vector3(-7, 1.2, 2), b + Vector3(0, 6, -11)]})
@@ -260,7 +273,7 @@ func _se_hunde(i: int) -> void:
 	corazones([piso + Vector3(-14, 0, 6), piso + Vector3(14, 0, 6)])
 	if i == 1:
 		m.modelo.poner_postura("")
-		mapa.respaldo(m.modelo.piezas.torso, 0.42)
+		mapa.espalda(m.modelo)
 		formar_equipo([jugador.clave] + CUATRO.filter(func(q): return q != jugador.clave))
 		await esperar(0.4)
 		await hablar([
@@ -309,7 +322,7 @@ func _final() -> void:
 		["byte", "Tampoco se va solo."],
 		["brandt", "No voy solo. Voy con un rey."]]})
 	e.saltar()
-	await mostrar({escena = e, segundos = 4.6, cortes = [[0.0, o + Vector3(7, 3.4, -4), o + Vector3(1, 1.4, -11), o + Vector3(8, 3.0, -8), o + Vector3(1.4, 0.6, -17)], [2.7, o + Vector3(-3, 3.4, 5.4), o + Vector3(1, 0.8, -16), o + Vector3(-3, 3.2, 5.0), o + Vector3(1, -2, -20)]]})
+	await mostrar({escena = e, segundos = 4.6, cortes = [[0.0, o + Vector3(12, 5, -6), o + Vector3(1, 1.6, -12), o + Vector3(12.5, 4.5, -8), o + Vector3(1.4, 1.0, -15)], [2.7, o + Vector3(-3, 3.4, 5.4), o + Vector3(1, 0.8, -16), o + Vector3(-3, 3.2, 5.0), o + Vector3(1, -2, -20)]]})
 	e.calmar()
 	mapa.lava_trono.create_tween().set_process_mode(Tween.TWEEN_PROCESS_IDLE).tween_property(mapa.lava_trono, "position:y", -44.0, 0.1)
 	await mostrar({escena = e, segundos = 5.0, camara = [o + Vector3(0, 3.0, 8.0), o + Vector3(0, 0.6, -16), o + Vector3(0, 2.6, 6.4), o + Vector3(0, 0.6, -16)], texto = "La lava bajó. No quedó nada para escuchar."})

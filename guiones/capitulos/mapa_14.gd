@@ -62,8 +62,8 @@ func _explanada() -> void:
 	for i in 5:
 		_bloque(Vector3(-4.8 + i * 2.4, 1.2, -16.2), Vector3(0.4, 2.4, 0.4), hueso)
 	rampa(Vector3(16, 0, -20), Vector3(9.5, 3, -20), 5, ladrillo)
-	_bloque(TRIBUNA + Vector3(0, 0.6, 1.5), Vector3(0.16, 1.2, 0.16), hueso)
-	_bloque(TRIBUNA + Vector3(0, 1.3, 1.5), Vector3(0.5, 0.35, 0.35), _color(Color("ffc23a")))
+	_bloque(TRIBUNA + Vector3(0, 0.45, 1.5), Vector3(0.12, 0.9, 0.12), hueso)
+	_bloque(TRIBUNA + Vector3(0, 0.98, 1.5), Vector3(0.24, 0.2, 0.2), _color(Color("d8a03a")))
 	# la terraza del costado
 	piso(17, 30, -10, 14, 8, ladrillo)
 	caja(17, 30, 0, 7, -10, 14, _edificios[1])
@@ -192,10 +192,17 @@ func _salon_del_trono() -> void:
 	var l := lampara(Vector3.ZERO, Color("ff6a2a"), 44, 3.2)
 	l.reparent(lava_trono)
 	l.position = Vector3(0, 6, 0)
-	zona(AABB(o - Vector3(33, 70, 33), Vector3(66, 130, 66)), {ambiente = Color("c8807a"), energia = 0.52, sol = 0.1, densidad = 0.006, niebla = Color("7a2418")})
+	zona(AABB(o - Vector3(33, 70, 33), Vector3(66, 130, 66)), {ambiente = Color("c8807a"), energia = 0.62, sol = 0.1, densidad = 0.006, niebla = Color("7a2418")})
 
 
 ## Las costillas del respaldo. En la fase 2 se ve que eran de Malgar.
+func espalda(m: Modelo) -> void:
+	var n := Node3D.new()                    # los modelos miran al revés que el trono
+	n.rotation.y = PI
+	m.piezas.torso.add_child(n)
+	respaldo(n, 0.42)
+
+
 func respaldo(en: Node3D, tam: float) -> void:
 	for i in 7:
 		var k := i - 3
@@ -210,6 +217,12 @@ func respaldo(en: Node3D, tam: float) -> void:
 		c.position = Vector3(lado * 3.2, 1.8, 0.8) * tam
 		c.rotation.y = PI
 		en.add_child(c)
+
+
+func chispas(si: bool) -> void:
+	for n in get_children():
+		if n is Escenario.Clima:
+			n.visible = si
 
 
 func hundir(i: int) -> void:
