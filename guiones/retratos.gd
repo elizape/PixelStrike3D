@@ -35,6 +35,7 @@ const GENTE := {
 }
 
 # Si nadie guarda la textura, se libera antes de que termine de dibujarse el cuadro
+static var apodos := {}                  # en cada capítulo un civil puede ser otra persona
 static var _cargadas := {}
 
 
@@ -45,7 +46,7 @@ static func imagen(archivo: String) -> Texture2D:
 
 
 static func nombre(quien: String) -> String:
-	return GENTE[quien][0]
+	return apodos.get(quien, GENTE[quien][0])
 
 
 static func color(quien: String) -> Color:

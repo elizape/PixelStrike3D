@@ -81,9 +81,7 @@ class Portal extends Escena:
 		tw.tween_callback(func():
 			b.set_meta("paso", 0.0)
 			b.rotation.y = deg_to_rad(200)                   # de espaldas al portal, agarrado con las dos manos
-			b.poner_postura("firme")
-			b.piezas.brazo_d.rotation = Vector3(0.3, 0, 2.2)
-			b.piezas.brazo_i.rotation = Vector3(0.3, 0, -2.2))
+			b.poner_postura("colgado"))
 
 	func cerrar() -> void:
 		_cierra = true

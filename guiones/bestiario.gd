@@ -19,7 +19,7 @@ const VARIANTES := {
 	sombra = ["kratos", [[0.0, 0.1, 0.5, Color("8a3aff"), 0.8], [0.03, 0.16, 0.15, Color("4a3a68"), 0.6]]],
 }
 ## Las que no caminan: una sola pieza.
-const COSAS := ["dron", "caza", "asteroide", "cazadora"]
+const COSAS := ["dron", "caza", "asteroide", "cazadora", "resto", "avispa"]
 
 
 static func _v(x: int, y: int, z: int) -> Vector3i:
@@ -28,7 +28,7 @@ static func _v(x: int, y: int, z: int) -> Vector3i:
 
 static func mallas(cual: String) -> Dictionary:
 	if cual in COSAS:
-		return {torso = load("res://guiones/bestiario.gd").call("_" + cual).malla(Modelo.CUBO * {dron = 1.0, caza = 2.0, asteroide = 3.2, cazadora = 5.0}[cual])}
+		return {torso = load("res://guiones/bestiario.gd").call("_" + cual).malla(Modelo.CUBO * {dron = 1.0, caza = 2.0, asteroide = 3.2, cazadora = 5.0, resto = 3.0, avispa = 1.9}[cual])}
 	var reglas: Array = VARIANTES[cual][1]
 	Voxel.tinte = func(c: Color) -> Color:
 		for r: Array in reglas:
@@ -64,6 +64,32 @@ static func _asteroide() -> Voxel:
 	var v := Voxel.new().elipsoide(Vector3.ZERO, Vector3(7, 6, 6.5), Color("7a6a62"), false, 0.2)
 	v.elipsoide(Vector3(4, 3, 2), Vector3(4, 4, 4), Color("6a5a54"), false, 0.2).elipsoide(Vector3(-4, -2, -3), Vector3(4.5, 3.5, 4), Color("857468"), false, 0.2)
 	return v
+
+
+## Pedazo de una nave que no llegó.
+static func _resto() -> Voxel:
+	var v := Voxel.new().elipsoide(Vector3(0, 0, 0), Vector3(5, 4, 10), Color("5a5a68"))
+	for c: Vector3i in v.celdas.keys():
+		if c.z > 4 + (c.x * 3 + c.y * 5) % 4 or c.y > 1 and c.z < -2:
+			v.celdas.erase(c)
+		elif (c.x + c.z * 2) % 7 == 0:
+			v.celdas[c] = Color("3a3440")
+	for i in 9:
+		v.caja(_v(5 + i, -1, -3 + i / 2), _v(5 + i, 0, 4 - i / 3), Color("6e6a78"))
+	return v.caja(_v(-1, 1, 2), _v(1, 2, 3), Color("ff8a3a"), true)
+
+
+## Bicho volador de la Garganta.
+static func _avispa() -> Voxel:
+	var v := Voxel.new().elipsoide(Vector3(0, 0, 2), Vector3(4, 4, 8), Color("7a2a3a"))
+	v.elipsoide(Vector3(0, 1, -7), Vector3(4, 4, 4), Color("a83a3a"))
+	for lado in [-1, 1]:
+		v.caja(_v(lado * 2 - 1, 2, -11), _v(lado * 2, 3, -10), Color("ffe84a"), true)
+		for i in 12:
+			v.caja(_v(lado * (3 + i), 3 + i / 3, -3 + i / 3), _v(lado * (3 + i), 3 + i / 3, 5 + (i * 5) % 4), Color("d86a4a") if i % 3 else Color("5a1a2a"))
+		for i in 5:
+			v.caja(_v(lado * (3 + i / 2), 5 + i, -7), _v(lado * (3 + i / 2), 5 + i, -6), Color("e8d8b0"))
+	return v.caja(_v(-1, -1, 10), _v(1, 1, 15), Color("ffb03a"), true)
 
 
 static func _cazadora() -> Voxel:

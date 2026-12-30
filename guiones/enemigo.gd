@@ -134,7 +134,7 @@ func _physics_process(dt: float) -> void:
 			_t_contacto = 1.1
 			modelo.retroceso = 1.0
 			jugador.recibir_danio(datos.contacto * _escala.danio, global_position)
-			if tipo == "asteroide":
+			if como() == "asteroide":
 				(juego as Historia).hechos["choque"] = true
 				recibir_danio(999.0)
 				return

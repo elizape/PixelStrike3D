@@ -115,6 +115,11 @@ func _gargola(dt: float, dist: float, frente: Vector3) -> Vector3:
 				Peligro.circulo(juego, _suelo, 2.2, 1.3, datos.danio * _escala.danio)
 				juego.sonido.sonar(["esquive"], -8.0, 0.5)
 				return Vector3.ZERO
+			_salto = _salto + dt if global_position.y < j.y + 1.0 else 0.0
+			if _salto > 3.0:                                  # quedó abajo de una cornisa: vuelve por arriba
+				_salto = 0.0
+				global_position = j + Vector3(-frente.x * 9.0, 7.0, -frente.z * 9.0)
+				reset_physics_interpolation()
 			var v: Vector3 = (frente.cross(Vector3.UP) * _lado + frente * clampf((dist - 8.0) * 0.3, -1.0, 1.4)) * datos.velocidad
 			v.y = clampf((j.y + _altura - global_position.y) * 2.0, -6.0, 6.0)
 			if is_on_wall():

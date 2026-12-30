@@ -41,6 +41,7 @@ var equipo: Array = []                 # con quiénes se puede alternar con TAB
 var reserva := {}                      # quién -> [vida, energía] del que no se maneja
 var hackeo: Hackeo                     # el minijuego en curso
 var a_oscuras := false
+var guardias: Array = []               # vigías que siguen de un sigilo al otro
 var caidos: Array = []                 # [tipo, lugar] de los últimos que cayeron: el brujo los levanta
 var ordenes: Array = []                # lo que se puede pedir con F: {lugar, quien, texto, hacer, radio, queda}
 var gancho_pedido: Argolla             # la que espera el guion
@@ -49,6 +50,7 @@ var volumen := 0.0                     # radio del ruido de este momento, para e
 var impulso_ahora: Array = []          # [quién, qué está por hacer, s que quedan, s en total]
 var marea := {}                        # la lava que sube: {nodo, vel, tope}
 var piedras := false                   # con F, Ferox tira una piedra
+var apoyo = null                       # Vector3: adonde se vuelve si uno se cae después de trepar
 var _t_piedra := 0.0
 var _t_ruido := 0.0
 var _firmes: Array = []                # los últimos lugares firmes por donde pasó
@@ -70,6 +72,7 @@ func _crear_hud() -> Hud:
 
 
 func _ready() -> void:
+	Retratos.apodos = {}
 	_camara_cine.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_camara_cine.fov = 55
 	add_child(_camara_cine)
@@ -189,6 +192,8 @@ func _physics_process(dt: float) -> void:
 			_firmes = [_firmes[1], _firmes[2], jugador.global_position] if _firmes else [jugador.global_position, jugador.global_position, jugador.global_position]
 		if jugador.global_position.y < fondo or jugador.velocity.y < -38.0:                # se cayó: vuelve al último lugar firme
 			var firme: Vector3 = _firmes[0] if _firmes and reloj - _t_caida > 8.0 else inicios[tramo][0]
+			if apoyo != null:
+				firme = apoyo
 			_t_caida = reloj
 			jugador.global_position = NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, firme) + Vector3.UP * 0.1
 			jugador.velocity = Vector3.ZERO
@@ -361,6 +366,7 @@ func trepar(cuales: Array, texto := "") -> void:
 		gancho_pedido = a
 		marca = a.global_position
 		await hasta(func(): return jugador.global_position.distance_to(a.llegada) < 3.2 and jugador._gancho.is_empty())
+		apoyo = a.llegada
 	gancho_pedido = null
 	marca = null
 
@@ -606,17 +612,18 @@ func vestir(nodo: Node3D, que: String) -> void:
 
 
 ## Pasar sin que lo vean. Si la sospecha se llena, vuelve al último refugio que pisó.
-func sigilo(vigias: Array, refugios: Array, meta: Vector3, radio_ := 3.0) -> void:
+func sigilo(vigias: Array, refugios: Array, meta: Vector3, radio_ := 3.0, quien := "guardia") -> void:
 	sospecha = 0.0
 	marca = meta
 	var refugio: Vector3 = jugador.global_position
-	var guardias := vigias.map(func(r): return Gente.Vigia.crear(self, r))
+	var seguian := not guardias.is_empty()
+	var estos: Array = guardias if seguian else vigias.map(func(r): return Gente.Vigia.crear(self, r, quien))
 	while jugador.global_position.distance_to(meta) > radio_:
 		await cuadro
 		for r: Vector3 in refugios:
 			if jugador.global_position.distance_to(r) < 3.0:
 				refugio = r
-		if not guardias.any(func(g): return g.ve(jugador.global_position)):
+		if not estos.any(func(g): return g.ve(jugador.global_position)):
 			sospecha = maxf(0.0, sospecha - 0.012)
 		elif sospecha >= 1.0:
 			hechos["detectado"] = true
@@ -629,8 +636,9 @@ func sigilo(vigias: Array, refugios: Array, meta: Vector3, radio_ := 3.0) -> voi
 			jugador.reset_physics_interpolation()
 	sospecha = 0.0
 	marca = null
-	for g: Node3D in guardias:
-		g.queue_free()
+	if not seguian:
+		for g: Node3D in estos:
+			g.queue_free()
 
 
 ## Un pelotón persigue por `ruta`. Si alcanza al jugador lo golpea y pierde terreno.
@@ -713,7 +721,7 @@ func volar(tandas: Array) -> void:
 			var v := jugador.ventana
 			var p := Vector3(randf_range(v.position.x, v.end.x), randf_range(v.position.y, v.end.y), jugador.global_position.z - 95.0)
 			var e := Enemigo.crear(self, tipo, p, escala)
-			if tipo == "asteroide":
+			if tipo in ["asteroide", "resto"]:
 				e.modelo.scale = Vector3.ONE * randf_range(0.8, 1.5)
 				e._embestida = (jugador.global_position + Vector3(randf_range(-6, 6), randf_range(-4, 4), 0) - p).normalized()
 			await esperar(tanda[1])
@@ -1036,3 +1044,33 @@ func usar() -> bool:
 func derrota() -> void:
 	muertes += 1
 	super()
+
+
+## Para la prueba automática: espera a que los vigías miren para otro lado.
+func esconderse_bot(prueba: Object, m: Dictionary) -> bool:
+	m.especial = false
+	var aca := jugador.global_position
+	var vigias := get_tree().get_nodes_in_group("vigias")
+	var ruta := camino(aca, marca)
+	var pasos: Array = []
+	var falta := 5.0
+	for i in range(1, ruta.size()):
+		var tr := ruta[i] - ruta[i - 1]
+		var n := int(minf(tr.length(), falta)) + 1
+		for k in n:
+			pasos.append(ruta[i - 1] + tr * float(k) / n)
+		falta -= tr.length()
+		if falta <= 0.0:
+			break
+	if vigias.any(func(v): return v.ve(aca, 1.5)):
+		var malo: Node3D = vigias.filter(func(v): return v.ve(aca, 1.5))[0]
+		for i in 12:                                         # hacia donde no lo vean
+			var p := aca + Vector3(4, 0, 0).rotated(Vector3.UP, i * TAU / 12)
+			if not vigias.any(func(v): return v.ve(p, 1.5)) and camino(aca, p).size() and camino(aca, p)[-1].distance_to(p) < 1.0:
+				prueba._ir(m, p)
+				return true
+		prueba._ir(m, aca + (aca - malo.global_position))
+		return true
+	if not pasos.any(func(p): return vigias.any(func(v): return v.ve(p, 2.0))):
+		prueba._ir(m, marca)
+	return true

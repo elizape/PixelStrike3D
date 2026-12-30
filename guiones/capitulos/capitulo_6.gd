@@ -272,33 +272,5 @@ func _planos() -> void:
 
 
 # ============================================================================
-## Para la prueba automática: espera a que los vigías miren para otro lado.
 func mando_bot(prueba: Object, m: Dictionary) -> bool:
-	if tramo != 1 or marca == null:
-		return false
-	m.especial = false
-	var aca := jugador.global_position
-	var vigias := get_tree().get_nodes_in_group("vigias")
-	var ruta := camino(aca, marca)
-	var pasos: Array = []
-	var falta := 5.0
-	for i in range(1, ruta.size()):
-		var tr := ruta[i] - ruta[i - 1]
-		var n := int(minf(tr.length(), falta)) + 1
-		for k in n:
-			pasos.append(ruta[i - 1] + tr * float(k) / n)
-		falta -= tr.length()
-		if falta <= 0.0:
-			break
-	if vigias.any(func(v): return v.ve(aca, 1.5)):
-		var malo: Node3D = vigias.filter(func(v): return v.ve(aca, 1.5))[0]
-		for i in 12:                                         # hacia donde no lo vean
-			var p := aca + Vector3(4, 0, 0).rotated(Vector3.UP, i * TAU / 12)
-			if not vigias.any(func(v): return v.ve(p, 1.5)) and camino(aca, p).size() and camino(aca, p)[-1].distance_to(p) < 1.0:
-				prueba._ir(m, p)
-				return true
-		prueba._ir(m, aca + (aca - malo.global_position))
-		return true
-	if not pasos.any(func(p): return vigias.any(func(v): return v.ve(p, 2.0))):
-		prueba._ir(m, marca)
-	return true
+	return tramo == 1 and marca != null and esconderse_bot(prueba, m)

@@ -14,6 +14,8 @@ const POSTURAS := {
 		cabeza = Vector3(-0.12, 0, 0), baja = 0.0, acuesta = 0.0},
 	rodilla = {brazo_d = Vector3(0.5, 0.3, 0), brazo_i = Vector3(0.15, 0, -0.15), pierna_d = Vector3(0.95, 0, 0), pierna_i = Vector3(-1.2, 0, 0),
 		cabeza = Vector3(-0.15, 0, 0), baja = 0.3, acuesta = 0.0},
+	colgado = {brazo_d = Vector3(2.85, 0, 0.12), brazo_i = Vector3(2.85, 0, -0.12), pierna_d = Vector3(0.12, 0, 0), pierna_i = Vector3(-0.1, 0, 0),
+		cabeza = Vector3(0.1, 0, 0), baja = 0.0, acuesta = 0.0},
 	caido = {brazo_d = Vector3(0.2, 0, 1.1), brazo_i = Vector3(-0.1, 0, -0.8), pierna_d = Vector3(0.1, 0, 0.2), pierna_i = Vector3(-0.05, 0, -0.15),
 		cabeza = Vector3(0, 0.5, 0), baja = 0.72, acuesta = 1.5},
 }
@@ -128,7 +130,7 @@ func animar(dt: float, velocidad: float, maxima: float) -> void:
 				piezas.brazo_i.rotation.x = paso * 0.7
 		"cosa":
 			piezas.torso.rotation.z = sin(fase * 0.4) * 0.08
-			if tipo == "asteroide":
+			if tipo in ["asteroide", "resto"]:
 				piezas.torso.rotation = Vector3(fase * 0.35, fase * 0.25, 0)
 		"crawler":
 			piezas.pierna_d.rotation.x = paso * 0.6

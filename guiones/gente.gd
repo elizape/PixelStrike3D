@@ -106,8 +106,11 @@ class Vigia extends Node3D:
 	var _cono := MeshInstance3D.new()
 	var _color := Efectos.luz(Color(1.0, 0.8, 0.2, 0.5)).duplicate() as StandardMaterial3D
 
-	static func crear(en: Historia, camino: Array) -> Vigia:
+	static func crear(en: Historia, camino: Array, quien := "guardia") -> Vigia:
 		var v := Vigia.new()
+		if quien != "guardia":
+			v.modelo.free()
+			v.modelo = Modelo.new(quien)
 		v.juego = en
 		v.ruta = camino
 		v.position = camino[0]

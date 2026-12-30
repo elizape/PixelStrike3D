@@ -77,6 +77,10 @@ const ENEMIGOS := {
 		xp = 60, color = Color("d8c8b8"), radio = 0.85, alto = 2.1, tam = 1.15, vista = 0.0, abaddon = true},
 	caza = {vida = 20.0, danio = 8.0, contacto = 14.0, velocidad = 20.0, cadencia = 1.5, bala = 30.0,
 		xp = 40, color = Color8(255, 120, 60), radio = 1.5, alto = 1.6, vuela = 0.0},
+	resto = {vida = 35.0, danio = 0.0, contacto = 14.0, velocidad = 28.0, cadencia = 9.0, bala = 0.0,
+		xp = 20, color = Color8(150, 145, 160), radio = 1.7, alto = 2.4, vuela = 0.0, como = "asteroide"},
+	avispa = {vida = 20.0, danio = 8.0, contacto = 12.0, velocidad = 21.0, cadencia = 1.6, bala = 28.0,
+		xp = 40, color = Color8(255, 110, 70), radio = 1.4, alto = 1.6, vuela = 0.0, como = "caza"},
 	asteroide = {vida = 30.0, danio = 0.0, contacto = 16.0, velocidad = 26.0, cadencia = 9.0, bala = 0.0,
 		xp = 20, color = Color8(150, 130, 125), radio = 1.7, alto = 2.4, vuela = 0.0},
 }
