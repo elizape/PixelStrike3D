@@ -104,7 +104,7 @@ func mando() -> Dictionary:
 	var peleando := pelear(juego, m) or _romper(m)
 	m.especial = m.especial and juego.usable() == null
 	var u := juego.usable()
-	if u and _t_e <= 0.0 and (juego.marca == null or u.global_position.distance_to(juego.marca) < 3.5 or not peleando):
+	if u and _t_e <= 0.0 and (u.una_vez or u.usos == 0 or juego.marca != null and u.global_position.distance_to(juego.marca) < 3.5) and (juego.marca == null or u.global_position.distance_to(juego.marca) < 3.5 or not peleando):
 		m.especial = true
 		_t_e = 1.0
 	if juego.has_method("mando_bot") and juego.call("mando_bot", self, m):

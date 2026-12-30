@@ -12,6 +12,7 @@ var vida_max := 1.0
 var quieto := false                     # mientras se presenta o habla
 var fase := 1
 var intocable := false
+var cubierto := false                   # con el escudo arriba: de frente no le entra nada
 var refuerzos: Array = []               # lugares por donde pide ayuda
 var centro_pelea := Vector3.ZERO        # el medio de la arena
 var modo := "orbita"                    # orbita, acerca, planta o corre
@@ -51,6 +52,10 @@ func aturdir(segundos: float) -> void:
 
 
 func recibir_danio(cantidad: float) -> void:
+	if cubierto and hacia_jugador().dot(-modelo.global_basis.z.normalized()) > -0.1:
+		Efectos.estallar(juego.mundo, centro() - modelo.global_basis.z * 1.2, Color("78c8ff"), 8, 4.0, 0.12)
+		juego.sonido.sonar(["impacto_1"], -12.0, 1.6)
+		return
 	if intocable or quieto:
 		juego.sonido.sonar(["impacto_1"], -18.0, 1.6)
 		return
@@ -375,3 +380,32 @@ func _plan_cazadora() -> void:
 		await pausa(1.4 * ritmo())
 		if _turno % 2 == 0:
 			llamar(["caza", "caza"] if enojado() else ["caza"], 2)
+
+
+func cubrirse(si: bool) -> void:
+	cubierto = si
+	if not _placa:
+		poner_placa(1.9, 2.4)
+	_placa.visible = si
+
+
+## Drax: embiste detrás del escudo. Lo baja para disparar; si no, hay que pegarle por la espalda.
+func _plan_drax() -> void:
+	while true:
+		_turno += 1
+		cubrirse(true)
+		modo = "acerca"
+		await pausa(1.3 * ritmo())
+		for i in 2 if enojado() else 1:
+			await embestir(26.0, 20.0, 0.8)
+			await pausa(0.25)
+		cubrirse(false)
+		await cansarse(1.4)
+		for i in 3:
+			await rafaga(3, 0.18)
+			await pausa(0.6 * ritmo())
+		if enojado():
+			abanico(4, 13.0)
+			await pausa(0.5)
+		if _turno % 2 == 0:
+			llamar(["guardia"], 1)

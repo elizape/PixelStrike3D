@@ -357,6 +357,113 @@ func romper(que: Array, texto := "") -> void:
 	marca = null
 
 
+## Cosa chica que flota y brilla: un fusible, una celda, una señal.
+func pieza(lugar: Vector3, color: Color, tam := 0.35, en: Node3D = null) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = BoxMesh.new()
+	m.mesh.size = Vector3(0.6, 1.0, 0.6) * tam * 2.0
+	m.material_override = Efectos.luz(color)
+	m.position = lugar
+	m.rotation = Vector3(0.4, 0, 0.4)
+	(en if en else mundo).add_child(m)
+	var tw := m.create_tween().set_loops()
+	tw.tween_property(m, "rotation:y", TAU, 2.5).from(0.0)
+	return m
+
+
+## Para juntar con E: [lugar, texto, función], como los pide `usar_todos`.
+func para_juntar(lugar: Vector3, texto: String, color: Color, hacer := Callable()) -> Array:
+	var m := pieza(lugar + Vector3.UP * 0.8, color)
+	return [lugar, texto, func():
+		m.queue_free()
+		Efectos.estallar(mundo, lugar + Vector3.UP * 0.8, color, 20, 4.0, 0.12)
+		sonido.sonar(["powerup"], -8.0, 1.2)
+		if hacer.is_valid():
+			hacer.call()]
+
+
+## Caminar entre la gente: armas guardadas y, si hace falta, encapuchados.
+func pasear(si := true, disfrazados := false) -> void:
+	jugador.desarmado = si
+	for q in [jugador] + aliados:
+		q.modelo.desarmar(si)
+		if q is Aliado:
+			q.desarmado = si
+		if disfrazados:
+			q.modelo.encapuchar()
+		elif not si:
+			q.modelo.quitar_capa()
+
+
+## Pasar sin que lo vean. Si la sospecha se llena, vuelve al último refugio que pisó.
+func sigilo(vigias: Array, refugios: Array, meta: Vector3, radio_ := 3.0) -> void:
+	sospecha = 0.0
+	marca = meta
+	var refugio: Vector3 = jugador.global_position
+	var guardias := vigias.map(func(r): return Gente.Vigia.crear(self, r))
+	while jugador.global_position.distance_to(meta) > radio_:
+		await cuadro
+		for r: Vector3 in refugios:
+			if jugador.global_position.distance_to(r) < 3.0:
+				refugio = r
+		if not guardias.any(func(g): return g.ve(jugador.global_position)):
+			sospecha = maxf(0.0, sospecha - 0.012)
+		elif sospecha >= 1.0:
+			hechos["detectado"] = true
+			sonido.sonar(["oleada"], -4.0, 1.2)
+			hud.avisar("¡Te vieron! Volvés al último escondite", Color("ff6a5a"))
+			hud.fundir()
+			await esperar(0.5)
+			sospecha = 0.0
+			jugador.global_position = refugio
+			jugador.reset_physics_interpolation()
+	sospecha = 0.0
+	marca = null
+	for g: Node3D in guardias:
+		g.queue_free()
+
+
+## Un pelotón persigue por `ruta`. Si alcanza al jugador lo golpea y pierde terreno.
+func perseguir(ruta: Array, quien: String, velocidad: float, ventaja := 14.0) -> void:
+	var curva := Curve3D.new()
+	for p: Vector3 in ruta:
+		curva.add_point(p)
+	var largo := curva.get_baked_length()
+	var avance := curva.get_closest_offset(jugador.global_position) - ventaja
+	var tropa: Array[Modelo] = []
+	for i in 5:
+		var m := Modelo.new(quien)
+		mundo.add_child(m)
+		tropa.append(m)
+	var t_tiro := 2.0
+	marca = ruta.back()
+	while jugador.global_position.distance_to(ruta.back()) > 4.0:
+		await cuadro
+		var dt := get_physics_process_delta_time()
+		var mio := curva.get_closest_offset(jugador.global_position)
+		avance = maxf(avance + velocidad * dt, mio - 24.0)
+		if avance > mio - 1.0:
+			jugador.recibir_danio(14.0, curva.sample_baked(maxf(0.0, avance - 2.0)))
+			avance -= 9.0
+		for i in 5:
+			var s := avance - float(i / 3) * 2.0
+			var p := curva.sample_baked(clampf(s, 0.0, largo))
+			var d := (curva.sample_baked(clampf(s + 1.0, 0.1, largo)) - curva.sample_baked(clampf(s, 0.0, largo - 0.1))).normalized()
+			tropa[i].visible = s > 0.0
+			tropa[i].position = p + d.cross(Vector3.UP) * [-1.8, 0.0, 1.8, -0.9, 0.9][i]
+			tropa[i].rotation.y = lerp_angle(tropa[i].rotation.y, atan2(-d.x, -d.z), 0.15)
+			tropa[i].animar(dt, velocidad, 6.0)
+		t_tiro -= dt
+		if t_tiro <= 0.0:
+			t_tiro = 1.7
+			var p := curva.sample_baked(clampf(mio + 7.0, 0.0, largo))
+			if curva.sample_baked(clampf(mio + 9.0, 0.0, largo)).distance_to(p) > 0.5:
+				Peligro.circulo(self, p, 1.9, 1.1, 10.0, 0.0, Color("ff4a5a"))
+	marca = null
+	for m in tropa:
+		m.queue_free()
+
+
 ## Pone varias cosas para usar y espera a que se usen todas, en cualquier orden.
 ## `cuales`: [[lugar, qué dice, función]…]
 func usar_todos(cuales: Array, texto: String) -> void:
@@ -568,6 +675,8 @@ func _enfocar(nodo: Node3D, cerca: bool) -> Array:
 		var rumbo: Vector3 = (frente * prueba[1] + costado * prueba[0]).normalized()
 		var desde := cara + rumbo * (2.9 if cerca else 4.2) * tam + Vector3.UP * (0.1 if cerca else 0.7)
 		var choque := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cara, desde + rumbo * 0.3, Bala.MUNDO))
+		if choque.is_empty():                    # y que no la tape una esquina
+			choque = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cara + rumbo.cross(Vector3.UP) * 0.6 * tam, desde + rumbo.cross(Vector3.UP) * 0.3, Bala.MUNDO))
 		if choque.is_empty():
 			return [desde, cara + Vector3.DOWN * (0.5 if cerca else 0.8) * tam]
 	return [cara + frente * 1.6 * tam, cara]

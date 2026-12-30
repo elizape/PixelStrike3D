@@ -437,6 +437,73 @@ func _muro(lado: String, de: float, a: float, y0: float, y1: float, x0: float, x
 			"o": caja(x0, x0 + 0.5, y0, y1, p, q, muro)
 
 
+## Ciudad a partir de un plano de letras: cada letra es un cuadrado de `lado` metros. `#` es edificio y el
+## resto, calle. `suelos`: letra -> material (null = sin piso). Devuelve el centro de cada letra que no es # ni punto.
+func plano(filas: Array, lado: float, origen: Vector3, suelos: Dictionary, altos := [8.0, 18.0]) -> Dictionary:
+	var ancho: int = filas[0].length()
+	var hechas := {}
+	var lugares := {}
+	for f in filas.size():
+		for c in ancho:
+			var que: String = filas[f][c]
+			if que not in "#.":
+				lugares.get_or_add(que, []).append(origen + Vector3((c + 0.5) * lado, 0, (f + 0.5) * lado))
+			if hechas.has(Vector2i(c, f)):
+				continue
+			var es: String = que if que in suelos or que == "#" else "."
+			var igual := func(x: int, y: int) -> bool:
+				if y >= filas.size() or x >= ancho or hechas.has(Vector2i(x, y)):
+					return false
+				var q: String = filas[y][x]
+				return (q if q in suelos or q == "#" else ".") == es
+			var tope := 3 if es == "#" else 8
+			var w := 1
+			while w < tope and igual.call(c + w, f):
+				w += 1
+			var h := 1
+			while h < tope and range(w).all(func(i): return igual.call(c + i, f + h)):
+				h += 1
+			for i in w * h:
+				hechas[Vector2i(c + i % w, f + i / w)] = true
+			var a := origen + Vector3(c, 0, f) * lado
+			var b := origen + Vector3(c + w, 0, f + h) * lado
+			if es != "#":
+				if suelos[es]:
+					piso(a.x, b.x, a.z, b.z, origen.y, suelos[es])
+				continue
+			var hay_calle := false
+			for y in range(maxi(0, f - 2), mini(filas.size(), f + h + 2)):
+				hay_calle = hay_calle or range(maxi(0, c - 2), mini(ancho, c + w + 2)).any(func(x): return filas[y][x] != "#")
+			if hay_calle:
+				edificio(a.x, b.x, a.z, b.z, origen.y + lerpf(altos[0], altos[1], float(hash(Vector2i(c, f)) % 100) / 100.0), origen.y)
+	return lugares
+
+
+## Puesto de feria: mostrador, toldo y una lámpara.
+func puesto(lugar: Vector3, giro: float, color: Color, cerrado := false) -> void:
+	var raiz := Node3D.new()
+	raiz.position = lugar
+	raiz.rotation.y = deg_to_rad(giro)
+	add_child(raiz)
+	var madera := _material_pixel(Color("5a4030"), 1.2, 0.14)
+	var partes := [[Vector3(0, 0.55, -0.6), Vector3(3.0, 1.1, 0.7), madera, true], [Vector3(0, 2.75, 0), Vector3(3.5, 0.16, 2.6), _color(color), false], [Vector3(0, 2.6, -1.35), Vector3(3.5, 0.4, 0.1), _color(color.lightened(0.3)), false]]
+	for x in [-1.5, 1.5]:
+		for z in [-1.0, 1.0]:
+			partes.append([Vector3(x, 1.35, z), Vector3(0.12, 2.7, 0.12), madera, false])
+	for i in 5:
+		partes.append([Vector3(-1.2 + i * 0.6, 1.25, -0.6), Vector3(0.35, 0.3, 0.4), _color([Color("7affb0"), Color("ff8a5a"), Color("ffd98a"), Color("c88aff")][(i + int(lugar.x)) % 4], i % 2 == 0), false])
+	if cerrado:
+		partes.append([Vector3(0, 1.3, 0.2), Vector3(3.1, 2.6, 1.9), _material_pixel(color.darkened(0.55), 1.2, 0.12), true])
+	for p: Array in partes:
+		var m := _bloque(p[0], p[1], p[2], false)
+		m.reparent(raiz, false)
+		if p[3]:
+			var cuerpo := pared(Vector3.ZERO, p[1])
+			cuerpo.reparent(raiz, false)
+			cuerpo.position = p[0]
+	lampara(lugar + Vector3(0, 2.3, 0), color.lightened(0.4), 6.0, 1.3)
+
+
 ## Montón de bultos: escombros, raíces, piedras. Solo decoran, salvo que `solido` sea mayor que 0.
 func bultos(lugar: Vector3, abre: Vector3, cuantos: int, tam: float, material: Material, semilla := 1, solido := false) -> void:
 	var azar := RandomNumberGenerator.new()

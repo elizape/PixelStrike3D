@@ -17,6 +17,7 @@ var bot := Callable()                  # los tests manejan al jugador con esto
 
 var modelo: Modelo
 var camara := Camera3D.new()
+var desarmado := false                 # paseando: no dispara ni usa la especial
 var nave: MeshInstance3D               # si está puesta, vuela en vez de caminar
 var ventana := AABB()                  # por dónde puede volar
 var linterna := SpotLight3D.new()
@@ -128,6 +129,8 @@ func _physics_process(dt: float) -> void:
 		plano = Vector3(velocity.x, 0, velocity.z).move_toward(hacia * tope, dt * 60.0)
 		if m.especial and juego.usar():
 			pass                                  # había algo para usar cerca
+		elif desarmado:
+			pass
 		elif m.especial and energia >= Ajustes.ENERGIA_MAX:
 			_especial()
 		elif m.disparar and _enfriamiento <= 0.0:

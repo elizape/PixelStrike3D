@@ -5,6 +5,7 @@ extends Node3D
 var texto := "usar"
 var radio := 2.4
 var activo := true
+var usos := 0
 var una_vez := true
 var al_usar := Callable()
 
@@ -21,6 +22,7 @@ static func crear(padre: Node, lugar: Vector3, que: String, hacer: Callable, se_
 
 
 func usar() -> void:
+	usos += 1
 	if una_vez:
 		activo = false
 	al_usar.call()

@@ -31,6 +31,7 @@ var inclinacion := 0.0                   # hacia arriba o abajo, para apuntar
 var postura := ""
 var peso := 1.0                         # cuánto de la postura: baja a 0 para levantarse
 var habla := false                      # mueve la cabeza y una mano
+var sin_arma := false
 var _t_habla := 0.0
 var _brazos := []
 var _destello := 0.0
@@ -122,7 +123,7 @@ func animar(dt: float, velocidad: float, maxima: float) -> void:
 			piezas.arma.position.z = (-7 + retroceso * 3.0) * CUBO
 			piezas.brazo_d.position.z = retroceso * 2.0 * CUBO
 			piezas.brazo_i.position.z = retroceso * 2.0 * CUBO
-			if tipo in CIVILES:
+			if tipo in CIVILES or sin_arma and postura == "":
 				piezas.brazo_d.rotation.x = -paso * 0.7
 				piezas.brazo_i.rotation.x = paso * 0.7
 		"cosa":
@@ -162,12 +163,59 @@ func poner_postura(cual: String, con_arma := false) -> void:
 		return
 	postura = cual
 	peso = 1.0
-	piezas.arma.visible = (con_arma or cual == "") and tipo not in CIVILES
+	piezas.arma.visible = (con_arma or cual == "") and tipo not in CIVILES and not sin_arma
 	if cual == "":
 		eje.position.y = 0.95
 		eje.rotation.x = 0.0
 		piezas.brazo_d.rotation = _brazos[0]
 		piezas.brazo_i.rotation = _brazos[1]
+
+
+## Guarda el arma y baja los brazos.
+func desarmar(si := true) -> void:
+	if not _brazos or si == sin_arma:
+		return
+	sin_arma = si
+	if si:
+		set_meta("brazos", _brazos)
+		_brazos = [Vector3.ZERO, Vector3.ZERO]
+	else:
+		_brazos = get_meta("brazos")
+	poner_postura("")
+
+
+## Capa con capucha, para pasar por alguien del barrio.
+func encapuchar(color := Color("6a5238")) -> void:
+	if piezas.torso.has_node("capa"):
+		return
+	for cual in ["cabeza", "torso"]:
+		var c: AABB = piezas[cual].mesh.get_aabb()
+		var de := Vector3i((c.position / CUBO).floor()) - Vector3i.ONE
+		var a := Vector3i((c.end / CUBO).ceil()) + Vector3i(0, 1, 1)
+		if cual == "torso":
+			de += Vector3i(-3, -11, 0)
+			a += Vector3i(3, 0, 1)
+		var v := Voxel.new().caja_redonda(de, a, color)
+		for p: Vector3i in v.celdas.keys():                 # hueca, abierta adelante y con los bordes gastados
+			var adentro := p.x > de.x + 1 and p.x < a.x - 1 and p.z < a.z - 1 and p.y < a.y - 1
+			var frente: bool = p.z < de.z + 3 and p.x > de.x + 3 and p.x < a.x - 3 and p.y < a.y - (2 if cual == "cabeza" else 6)
+			var ruedo: bool = cual == "torso" and p.y < de.y + (p.x * 7 + p.z * 3) % 3
+			if adentro or frente or ruedo:
+				v.celdas.erase(p)
+			elif (p.x + p.z * 2) % 5 == 0:
+				v.celdas[p] = color.darkened(0.2)
+		var m := MeshInstance3D.new()
+		m.name = "capa"
+		m.mesh = v.malla(CUBO)
+		m.layers = 1 | CAPA
+		piezas[cual].add_child(m)
+
+
+func quitar_capa() -> void:
+	for cual in ["cabeza", "torso"]:
+		for n in piezas[cual].get_children():
+			if n.name.begins_with("capa"):
+				n.queue_free()
 
 
 func _posar(dt: float) -> void:

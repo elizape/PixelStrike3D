@@ -45,6 +45,10 @@ func _ready() -> void:
 	add_child(modelo)
 
 
+func _process(_dt: float) -> void:                 # si tapa la cámara, no se dibuja
+	visible = juego.estado != Juego.JUGANDO or not juego.jugador.camara.current or (global_position + Vector3.UP * 1.3).distance_to(juego.jugador.camara.global_position) > 2.0
+
+
 func _physics_process(dt: float) -> void:
 	velocity = Vector3(0, velocity.y - 25.0 * dt, 0)
 	if quieto:

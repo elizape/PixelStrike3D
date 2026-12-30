@@ -10,6 +10,7 @@ const DATOS := {
 	nervio = {vida = 110.0, radio = 1.2, alto = 3.6, cubo = 0.14, color = Color("ff5a8a")},
 	sirena = {vida = 40.0, radio = 0.6, alto = 3.0, cubo = 0.1, color = Color("ff4a4a")},
 	generador = {vida = 120.0, radio = 1.3, alto = 2.6, cubo = 0.13, color = Color("ffb02e")},
+	cajon = {vida = 16.0, radio = 1.15, alto = 2.3, cubo = 0.115, color = Color("c89a5a")},
 	cristal = {vida = 60.0, radio = 0.8, alto = 2.6, cubo = 0.12, color = Color("ff7a1e")},
 }
 
@@ -63,7 +64,8 @@ func _ready() -> void:
 	luz.omni_range = 7.0 if que != "huevo" else 3.5
 	luz.light_energy = 1.6 if que != "huevo" else 0.8
 	luz.position.y = d.alto * 0.7
-	add_child(luz)
+	if que != "cajon":
+		add_child(luz)
 	_t = randf() * 5.0
 
 
@@ -140,7 +142,7 @@ func recibir_danio(cantidad: float) -> void:
 
 
 func _dibujar_barra() -> void:
-	if que == "huevo":
+	if que in ["huevo", "cajon"]:
 		return
 	if not _barra:
 		_barra = MeshInstance3D.new()
@@ -217,6 +219,15 @@ static func _dibujo_generador() -> Voxel:
 	for x in [-6, 0, 6]:
 		v.caja(Vector3i(x - 1, 3, -9), Vector3i(x + 1, 10, -9), Color("ffb02e"), true).caja(Vector3i(x - 1, 3, 9), Vector3i(x + 1, 10, 9), Color("ffb02e"), true)
 	return v.caja_redonda(Vector3i(-4, 13, -4), Vector3i(4, 19, 4), Color("2e2c28")).caja(Vector3i(-3, 16, -5), Vector3i(3, 17, 5), Color("ffd98a"), true)
+
+
+static func _dibujo_cajon() -> Voxel:
+	var v := Voxel.new().caja(Vector3i(-9, 0, -9), Vector3i(9, 18, 9), Color("8a6236"))
+	for c: Vector3i in v.celdas.keys():
+		var orillas := int(absi(c.x) > 7) + int(absi(c.z) > 7) + int(c.y < 2 or c.y > 16)
+		if orillas > 1 or absi(c.x) == absi(c.y - 9) and absi(c.z) > 8:
+			v.pintar(c, c, Color("b8864a"))
+	return v
 
 
 static func _dibujo_cristal() -> Voxel:
