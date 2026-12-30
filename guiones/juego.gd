@@ -6,7 +6,7 @@ extends Node3D
 signal pidio_salir
 signal pidio_reintentar
 
-enum {JUGANDO, PAUSA, DERROTA, VICTORIA, DIALOGO, CINE}
+enum {JUGANDO, PAUSA, DERROTA, VICTORIA, DIALOGO, CINE, HACKEO}
 
 var estado := JUGANDO
 var mundo := Node3D.new()              # todo lo que se borra al reiniciar
@@ -225,6 +225,11 @@ func explotar(lugar: Vector3, radio: float, danio: float, al_jugador: float) -> 
 	if jugador.global_position.distance_to(lugar) < radio:
 		jugador.recibir_danio(al_jugador, lugar)
 		jugador.sacudir(18.0)
+
+
+## Cuando el que se maneja cae: devuelve true si otro tomó su lugar. Lo define la historia.
+func relevo() -> bool:
+	return false
 
 
 ## La tecla E: devuelve true si había algo para usar. Lo define la historia.

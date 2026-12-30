@@ -53,6 +53,21 @@ const ENEMIGOS := {
 		xp = 40, color = Color8(40, 150, 70), radio = 0.85, alto = 2.1},
 	zyrak = {vida = 5.0, danio = 4.0, contacto = 10.0, velocidad = 17.0, cadencia = 9.0, bala = 0.0,
 		xp = 30, color = Color8(40, 140, 255), radio = 0.8, alto = 1.6},
+	# Khar (Parte 2). `como`: qué conducta usan
+	guardia = {vida = 25.0, danio = 9.0, contacto = 10.0, velocidad = 3.7, cadencia = 1.9, bala = 19.0,
+		xp = 35, color = Color8(255, 200, 60), radio = 0.55, alto = 2.1, como = "raptor"},
+	escudo = {vida = 25.0, danio = 9.0, contacto = 12.0, velocidad = 3.1, cadencia = 2.1, bala = 17.0, escudo = 3,
+		xp = 45, color = Color8(90, 190, 255), radio = 0.6, alto = 2.1, como = "raptor"},
+	elite = {vida = 40.0, danio = 8.0, contacto = 12.0, velocidad = 4.6, cadencia = 1.9, bala = 21.0,
+		xp = 55, color = Color8(190, 170, 180), radio = 0.55, alto = 2.1, como = "raptor"},
+	dron = {vida = 15.0, danio = 9.0, contacto = 8.0, velocidad = 4.2, cadencia = 3.2, bala = 0.0,
+		xp = 30, color = Color8(120, 200, 255), radio = 0.6, alto = 1.0, vuela = 2.6},
+	igneo = {vida = 5.0, danio = 4.0, contacto = 10.0, velocidad = 16.0, cadencia = 9.0, bala = 0.0,
+		xp = 35, color = Color8(255, 90, 20), radio = 0.8, alto = 1.6, como = "zyrak"},
+	caza = {vida = 20.0, danio = 8.0, contacto = 14.0, velocidad = 20.0, cadencia = 1.5, bala = 30.0,
+		xp = 40, color = Color8(255, 120, 60), radio = 1.5, alto = 1.6, vuela = 0.0},
+	asteroide = {vida = 30.0, danio = 0.0, contacto = 16.0, velocidad = 26.0, cadencia = 9.0, bala = 0.0,
+		xp = 20, color = Color8(150, 130, 125), radio = 1.7, alto = 2.4, vuela = 0.0},
 }
 
 # --- Oleadas (la misma cuenta que escena_infinita.py) ---
@@ -83,11 +98,20 @@ const JEFES := {
 		xp = 350, color = Color("20a8ff"), radio = 1.5, alto = 3.2, modelo = "zyrak", tam = 2.0, lejos = 18.0, cerca = 9.0},
 	kratos = {vida = 1150.0, danio = 12.0, contacto = 18.0, velocidad = 4.6, cadencia = 1.6, bala = 17.0,
 		xp = 600, color = Color("ff5a3a"), radio = 1.0, alto = 3.3, tam = 1.55, lejos = 17.0, cerca = 7.0},
+	cazadora = {vida = 800.0, danio = 8.0, contacto = 20.0, velocidad = 9.0, cadencia = 1.6, bala = 32.0,
+		xp = 400, color = Color("ff8a2a"), radio = 5.0, alto = 5.0, tam = 1.0, vuela = 0.0},
+	drax = {vida = 700.0, danio = 10.0, contacto = 17.0, velocidad = 4.4, cadencia = 1.6, bala = 20.0,
+		xp = 400, color = Color("5abeff"), radio = 0.85, alto = 3.1, tam = 1.45},
+	sarn = {vida = 850.0, danio = 10.0, contacto = 16.0, velocidad = 5.2, cadencia = 1.6, bala = 22.0,
+		xp = 450, color = Color("d0c0d8"), radio = 0.8, alto = 3.0, tam = 1.4, lejos = 16.0},
+	sombra = {vida = 1300.0, danio = 12.0, contacto = 18.0, velocidad = 5.0, cadencia = 1.6, bala = 18.0,
+		xp = 800, color = Color("a05aff"), radio = 1.0, alto = 3.3, tam = 1.55, lejos = 17.0, cerca = 7.0},
 }
 
 const TECLAS := {
 	adelante = KEY_W, atras = KEY_S, izquierda = KEY_A, derecha = KEY_D,
 	disparar = KEY_P, esquivar = KEY_SPACE, especial = KEY_E, pausa = KEY_M, reiniciar = KEY_R, salir = KEY_T,
+	relevar = KEY_TAB, linterna = KEY_F,
 	arriba = KEY_UP, abajo = KEY_DOWN,
 }
 

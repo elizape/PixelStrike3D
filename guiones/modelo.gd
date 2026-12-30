@@ -21,6 +21,7 @@ const POSTURAS := {
 static var _mallas := {}                 # las mallas se arman una sola vez por personaje
 
 var tipo := ""
+var base := ""                           # el cuerpo que usa: las variantes comparten el de otro
 var piezas := {}
 var eje: Node3D                          # centro del cuerpo: gira al rodar
 var fase := 0.0
@@ -38,8 +39,9 @@ var _blanco: StandardMaterial3D
 
 func _init(que: String) -> void:
 	tipo = que
+	base = Bestiario.VARIANTES[que][0] if Bestiario.VARIANTES.has(que) else que
 	if not _mallas.has(tipo):
-		_mallas[tipo] = _mallas_civil(CIVILES.find(tipo)) if tipo in CIVILES else call("_mallas_" + tipo)
+		_mallas[tipo] = armar(tipo) if base == tipo and tipo not in Bestiario.COSAS else Bestiario.mallas(tipo)
 	eje = Node3D.new()
 	add_child(eje)
 	match _cuerpo():
@@ -57,11 +59,13 @@ func _init(que: String) -> void:
 			else:
 				piezas.brazo_d.rotation = Vector3(1.05, 0.35, 0)
 				piezas.brazo_i.rotation = Vector3(1.25, -0.75, 0)
-			if tipo == "vorr":
+			if _mallas[tipo].has("gorra"):
 				_pieza("gorra", piezas.cabeza, Vector3.ZERO)
 			_brazos = [piezas.brazo_d.rotation, piezas.brazo_i.rotation]
 			for p in [piezas.torso, piezas.pierna_d, piezas.pierna_i]:
 				p.position.y -= eje.position.y
+		"cosa":
+			_pieza("torso", eje, Vector3.ZERO)
 		"crawler":
 			_pieza("torso", eje, Vector3(0, 15, 2))
 			_pieza("cabeza", piezas.torso, Vector3(0, 14, -7))
@@ -82,8 +86,12 @@ func _init(que: String) -> void:
 			_pieza("pata_ti", eje, Vector3(-5, 13, 8), "pata")
 
 
+static func armar(cual: String) -> Dictionary:
+	return _mallas_civil(CIVILES.find(cual)) if cual in CIVILES else load("res://guiones/modelo.gd").call("_mallas_" + cual)
+
+
 func _cuerpo() -> String:
-	return tipo if tipo in ["crawler", "zyrak"] else "humano"
+	return "cosa" if tipo in Bestiario.COSAS else base if base in ["crawler", "zyrak"] else "humano"
 
 
 func _pieza(nombre: String, padre: Node3D, lugar: Vector3, malla := "") -> void:
@@ -117,6 +125,10 @@ func animar(dt: float, velocidad: float, maxima: float) -> void:
 			if tipo in CIVILES:
 				piezas.brazo_d.rotation.x = -paso * 0.7
 				piezas.brazo_i.rotation.x = paso * 0.7
+		"cosa":
+			piezas.torso.rotation.z = sin(fase * 0.4) * 0.08
+			if tipo == "asteroide":
+				piezas.torso.rotation = Vector3(fase * 0.35, fase * 0.25, 0)
 		"crawler":
 			piezas.pierna_d.rotation.x = paso * 0.6
 			piezas.pierna_i.rotation.x = -paso * 0.6

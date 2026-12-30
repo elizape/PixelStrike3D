@@ -81,6 +81,10 @@ func _jefe(dt: float, dist: float, frente: Vector3) -> Vector3:
 			return _rodear(rumbo) * datos.velocidad * (1.25 if enojado() else 1.0)
 		"acerca":
 			return _rodear(frente) * datos.velocidad * (1.4 if enojado() else 1.15) if dist > 2.2 else Vector3.ZERO
+		"vuelo":                                   # en el espacio: acompaña al jugador, con demora
+			var meta := juego.jugador.global_position + Vector3(sin(_reloj * 0.7) * 7.0, cos(_reloj * 0.9) * 3.5, 0)
+			meta.z = centro_pelea.z
+			return (meta - global_position).limit_length(1.0) * datos.velocidad
 		"corre":
 			_choco = _choco or is_on_wall()
 			return _embestida * _vel_corre
@@ -341,3 +345,33 @@ func _plan_kratos() -> void:
 					await saltar(3.8, datos.danio * 1.2)
 					await pausa(0.5)
 				await cansarse(1.2)
+
+
+## La Cazadora: ráfagas desde los dos cañones y una cortina de balas con un hueco.
+func _plan_cazadora() -> void:
+	modo = "vuelo"
+	while true:
+		_turno += 1
+		await pausa(0.9 * ritmo())
+		for i in 5 if enojado() else 4:
+			for lado in [-4.0, 4.0]:
+				var desde := global_position + Vector3(lado, 0, 6)
+				var rumbo := (juego.jugador.global_position + Vector3.UP * 0.9 - desde).normalized()
+				Bala.crear(juego, desde, rumbo * datos.bala, datos.danio, false, "plasma")
+			juego.sonido.sonar(["rifle_4"], -10.0, 0.7)
+			await pausa(0.24)
+		await pausa(0.9 * ritmo())
+		var j := juego.jugador
+		var hueco := (j.global_position + Vector3(randf_range(-7, 7), randf_range(-4, 4), 0)).clamp(j.ventana.position, j.ventana.end)
+		var medio := j.ventana.get_center()
+		avisar(Color("ff4a4a"))
+		juego.sonido.sonar(["oleada"], -8.0, 1.4)
+		await pausa(0.6)
+		for x in range(-24, 25, 4):
+			for y in range(-12, 13, 4):
+				var p := Vector3(medio.x + x, medio.y + y + 0.9, global_position.z + 7.0)
+				if Vector2(p.x - hueco.x, p.y - 0.9 - hueco.y).length() > 5.5:
+					Bala.crear(juego, p, Vector3(0, 0, 20.0), datos.danio * 1.4, false, "laser")
+		await pausa(1.4 * ritmo())
+		if _turno % 2 == 0:
+			llamar(["caza", "caza"] if enojado() else ["caza"], 2)

@@ -14,6 +14,8 @@ const CARAS := [
 static var _mate: StandardMaterial3D
 static var _luz: StandardMaterial3D
 
+static var tinte := Callable()        # cambia los colores al armar la malla (ver bestiario.gd)
+
 var celdas := {}          # Vector3i -> Color
 var brillan := {}         # Vector3i -> true: se ven con su color pleno aunque esté oscuro
 
@@ -91,7 +93,7 @@ func malla(tam: float) -> ArrayMesh:
 			var u: Vector3 = cara[1]
 			var v: Vector3 = cara[2]
 			var base := Vector3(p) + (Vector3(n) - u - v) * 0.5
-			st.set_color(celdas[p])
+			st.set_color(tinte.call(celdas[p]) if tinte.is_valid() else celdas[p])
 			st.set_normal(Vector3(n))
 			for q in [base, base + u + v, base + u, base, base + v, base + u + v]:
 				st.add_vertex(q * tam)

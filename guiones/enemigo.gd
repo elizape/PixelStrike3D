@@ -30,6 +30,9 @@ var _embestida := Vector3.ZERO
 var _linea: MeshInstance3D
 var _guia := Vector3.ZERO                # por dónde ir cuando no ve al jugador
 var _t_guia := 0.0
+var escudo := 0                         # tiros que aguanta el escudo
+var _placa: MeshInstance3D
+var _t_reflejo := 0.0
 var carrera := false                    # Zyrak de una estampida: corre derecho y se va
 
 
@@ -63,13 +66,30 @@ func _ready() -> void:
 	_lado = [-1.0, 1.0].pick_random()
 	var al_jugador := juego.jugador.global_position - global_position
 	modelo.rotation.y = atan2(-al_jugador.x, -al_jugador.z)
-	if tipo == "zyrak":
+	escudo = datos.get("escudo", 0)
+	if escudo:
+		poner_placa(1.5, 2.1)
+	if como() == "zyrak":
 		juego.sonido.sonar(["zyrak"], -8.0)
 
 
 func _exit_tree() -> void:
 	if is_instance_valid(_linea):
 		_linea.queue_free()
+
+
+func como() -> String:
+	return datos.get("como", tipo)
+
+
+## El escudo de energía que lleva adelante.
+func poner_placa(ancho: float, alto: float) -> void:
+	_placa = MeshInstance3D.new()
+	_placa.mesh = BoxMesh.new()
+	_placa.mesh.size = Vector3(ancho, alto, 0.08)
+	_placa.material_override = Efectos.luz(Color(0.35, 0.75, 1.0, 0.45))
+	_placa.position = Vector3(0, alto * 0.55, -1.1)
+	modelo.add_child(_placa)
 
 
 func centro() -> Vector3:
@@ -97,26 +117,41 @@ func _physics_process(dt: float) -> void:
 		return
 	var quiere := Vector3.ZERO
 	if jugador.vida > 0.0:
-		match tipo:
+		match como():
 			_ when carrera: quiere = _correr_de_largo(dt)
 			"raptor": quiere = _raptor(dt, dist, frente)
 			"crawler": quiere = _crawler(dt, dist, frente)
 			"zyrak": quiere = _zyrak(dt, dist, frente)
+			"dron": quiere = _dron(dt, dist, frente)
+			"caza": quiere = _caza(dt)
+			"asteroide": quiere = _embestida * datos.velocidad
 			_: quiere = _jefe(dt, dist, frente)
-		if dist < datos.radio + 0.75 and absf(jugador.global_position.y - global_position.y) < 1.5 and _t_contacto <= 0.0 and _estado != MARCA:
+		if dist < datos.radio + 0.75 and absf(jugador.global_position.y - global_position.y) < (1.5 if datos.radio < 3.0 else datos.alto) and _t_contacto <= 0.0 and _estado != MARCA:
 			_t_contacto = 1.1
 			modelo.retroceso = 1.0
 			jugador.recibir_danio(datos.contacto * _escala.danio, global_position)
+			if tipo == "asteroide":
+				(juego as Historia).hechos["choque"] = true
+				recibir_danio(999.0)
+				return
 	if _estado != CORRE:
 		quiere += _separarse()
-	velocity = Vector3(quiere.x, velocity.y - 25.0 * dt, quiere.z)
+	if datos.has("vuela"):
+		velocity = quiere
+		if datos.vuela > 0.0:                         # flota a cierta altura del jugador
+			velocity.y = (jugador.global_position.y + datos.vuela + sin(modelo.fase) * 0.3 - global_position.y) * 2.5
+	else:
+		velocity = Vector3(quiere.x, velocity.y - 25.0 * dt, quiere.z)
 	move_and_slide()
 	Juego.subir_escalon(self, quiere)
+	if datos.get("vuela", 1.0) == 0.0 and not self is Jefe and global_position.z > jugador.global_position.z + 14.0:      # pasó de largo
+		juego.enemigo_perdido(self)
+		return
 	if global_position.y < juego.fondo:              # se cayó del mapa
 		juego.enemigo_perdido(self)
 		return
 	var mirar := _embestida if _estado in [MARCA, CORRE] else frente
-	if tipo == "crawler" and quiere.length() > 0.5:
+	if como() == "crawler" and quiere.length() > 0.5:
 		mirar = quiere
 	modelo.rotation.y = lerp_angle(modelo.rotation.y, atan2(-mirar.x, -mirar.z), minf(1.0, dt * 9.0))
 	modelo.animar(dt, Vector2(velocity.x, velocity.z).length(), datos.velocidad)
@@ -127,6 +162,12 @@ func _physics_process(dt: float) -> void:
 # ============================================================================
 func _raptor(dt: float, dist: float, frente: Vector3) -> Vector3:
 	var ve := _ve_al_jugador()
+	_t_reflejo -= dt
+	if tipo == "elite" and _t_reflejo < 1.6 and _t_reflejo > 1.35:      # se corre de un salto
+		return frente.cross(Vector3.UP) * _lado * 13.0
+	if tipo == "elite" and ve and _t_reflejo <= 0.0 and juego.jugador._combate > 1.0:
+		_t_reflejo = 1.6
+		_lado = [-1.0, 1.0].pick_random()
 	if _apuntar_y_tirar(dt, ve and dist < 32.0, 0.45, "plasma"):
 		return Vector3.ZERO                       # se frena para tirar
 	_t_lado -= dt
@@ -183,6 +224,36 @@ func _zyrak(dt: float, dist: float, frente: Vector3) -> Vector3:
 	return Vector3.ZERO
 
 
+## Flota de costado, marca una franja en el piso y la barre con un láser.
+func _dron(dt: float, dist: float, frente: Vector3) -> Vector3:
+	_t_disparo -= dt
+	if _t_disparo <= 0.0 and dist < 26.0 and _ve_al_jugador():
+		_t_disparo = datos.cadencia * _escala.cadencia * randf_range(0.9, 1.3)
+		var pies := Vector3(global_position.x, juego.jugador.global_position.y, global_position.z)
+		var p := Peligro.franja(juego, pies, pies + frente * 30.0, 1.5, 0.9, datos.danio * _escala.danio, 0.0, Color("ff4a5a"))
+		var sonido := juego.sonido
+		p.al_caer = func(): sonido.sonar(["rifle_1"], -8.0, 0.5)
+	_t_lado -= dt
+	if _t_lado <= 0.0:
+		_t_lado = randf_range(1.0, 2.2)
+		_lado = [-1.0, 1.0].pick_random()
+	if dist > 14.0 or not _ve_al_jugador():
+		return _rodear(frente) * datos.velocidad
+	return (frente.cross(Vector3.UP) * _lado - frente * (0.8 if dist < 7.0 else 0.0)) * datos.velocidad
+
+
+## En el espacio: viene de frente zigzagueando, tira y sigue de largo.
+func _caza(dt: float) -> Vector3:
+	_t_lado += dt
+	_t_disparo -= dt
+	var a := juego.jugador.global_position - global_position
+	if _t_disparo <= 0.0 and a.length() > 12.0 and a.z > 0.0:
+		_t_disparo = datos.cadencia
+		Bala.crear(juego, global_position + a.normalized() * 2.0, a.normalized() * datos.bala, datos.danio * _escala.danio, false, "plasma")
+		juego.sonido.sonar(["rifle_4"], -14.0, 0.8)
+	return Vector3(sin(_t_lado * 1.7 + _distancia) * 6.0, cos(_t_lado * 1.3 + _distancia) * 4.0, datos.velocidad if absf(a.z) < 45.0 or a.z < 0.0 else datos.velocidad * 1.6)
+
+
 ## En una estampida: marca la línea, la recorre entera y desaparece.
 func _correr_de_largo(dt: float) -> Vector3:
 	_t_estado -= dt
@@ -216,6 +287,8 @@ func _apuntar_y_tirar(dt: float, puede: bool, aviso: float, forma: String) -> bo
 			var rumbo := (blanco - desde).normalized()
 			modelo.retroceso = 1.0
 			Bala.crear(juego, desde + rumbo * 0.8, rumbo * datos.bala, datos.danio * _escala.danio, false, forma)
+			if tipo == "elite":                      # tira de a dos
+				Bala.crear(juego, desde + rumbo * 0.8, rumbo.rotated(Vector3.UP, 0.12) * datos.bala, datos.danio * _escala.danio, false, forma)
 			juego.sonido.sonar(["fuego_1", "fuego_2", "fuego_3"] if forma == "fuego" else ["rifle_4"], -12.0, 0.8)
 		return true
 	_t_disparo -= dt
@@ -307,6 +380,13 @@ func recibir_danio(cantidad: float) -> void:
 	if not vivo:
 		return
 	dormido = false
+	if escudo > 0:                                 # cualquier especial lo rompe de una
+		escudo = 0 if cantidad >= 30.0 else escudo - 1
+		Efectos.estallar(juego.mundo, centro() - modelo.global_basis.z, Color("78c8ff"), 8 if escudo else 30, 4.0, 0.12)
+		juego.sonido.sonar(["impacto_1"], -10.0, 1.6)
+		if escudo <= 0 and _placa:
+			_placa.queue_free()
+		return
 	vida -= cantidad
 	modelo.destello()
 	juego.sonido.sonar(["impacto_1", "impacto_2", "impacto_3"], -10.0)
@@ -314,4 +394,8 @@ func recibir_danio(cantidad: float) -> void:
 		vivo = false
 		Efectos.estallar(juego.mundo, centro(), datos.color, 30, 7.5, 0.17, 1.0)
 		juego.enemigo_muerto(self)
+		if tipo == "igneo":                          # explota y quema a los que tenga cerca
+			var aca := centro()
+			vivo = false
+			juego.explotar(aca, 3.4, 25.0, 10.0)
 		queue_free()

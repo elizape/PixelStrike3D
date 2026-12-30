@@ -373,7 +373,7 @@ var _base: Dictionary = {}
 func zona(caja_: AABB, d: Dictionary) -> void:
 	if _base.is_empty():
 		_base = {ambiente = entorno_mapa.ambient_light_color, energia = entorno_mapa.ambient_light_energy, niebla = entorno_mapa.fog_light_color,
-			densidad = entorno_mapa.fog_density, sol = sol.light_energy}
+			densidad = entorno_mapa.fog_density, sol = sol.light_energy, fondo = entorno_mapa.background_color}
 	_zonas.append([caja_, d])
 
 
@@ -389,6 +389,7 @@ func _process(dt: float) -> void:
 	entorno_mapa.ambient_light_color = entorno_mapa.ambient_light_color.lerp(meta.ambiente, k)
 	entorno_mapa.ambient_light_energy = lerpf(entorno_mapa.ambient_light_energy, meta.energia, k)
 	entorno_mapa.fog_light_color = entorno_mapa.fog_light_color.lerp(meta.niebla, k)
+	entorno_mapa.background_color = meta.fondo
 	entorno_mapa.fog_density = lerpf(entorno_mapa.fog_density, meta.densidad, k)
 	sol.light_energy = lerpf(sol.light_energy, meta.sol, k)
 

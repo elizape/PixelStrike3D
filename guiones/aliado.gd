@@ -83,6 +83,19 @@ func _physics_process(dt: float) -> void:
 	modelo.animar(dt, Vector2(velocity.x, velocity.z).length(), 7.0)
 
 
+## Cambia de persona sin moverse del lugar: en el relevo, el que se manejaba queda como compañero.
+func ser(quien: String) -> void:
+	juego.actores.erase(clave)
+	juego.actores[quien] = self
+	clave = quien
+	datos = Ajustes.PERSONAJES[quien]
+	var giro := modelo.rotation.y
+	modelo.free()
+	modelo = Modelo.new(quien)
+	modelo.rotation.y = giro
+	add_child(modelo)
+
+
 func _pelear(dt: float) -> void:
 	_t_disparo -= dt
 	if desarmado:

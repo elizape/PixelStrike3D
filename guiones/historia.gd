@@ -9,6 +9,7 @@ extends Juego
 signal cuadro                          # cada paso de física, solo mientras se juega
 signal dialogo_cerrado
 signal plano_cerrado
+signal hackeo_listo
 signal pidio_seguir                    # al capítulo que viene
 
 const RUTA := "user://historia.cfg"
@@ -34,6 +35,10 @@ var _camara_cine := Camera3D.new()
 var aliados: Array = []                # los que acompañan
 var con_escala := 1                    # dificultad del capítulo, como el número de oleada
 var hay_chapas := false
+var sospecha := 0.0                    # de 0 a 1: cuánto lo vieron los vigías
+var equipo: Array = []                 # con quiénes se puede alternar con TAB
+var reserva := {}                      # quién -> [vida, energía] del que no se maneja
+var hackeo: Hackeo                     # el minijuego en curso
 var _firmes: Array = []                # los últimos lugares firmes por donde pasó
 var _t_firme := 0.0
 var _t_quema := 0.0
@@ -158,6 +163,8 @@ static func guardado() -> Dictionary:
 func _physics_process(dt: float) -> void:
 	if estado == JUGANDO:
 		reloj += dt
+		for q: String in reserva:
+			reserva[q][0] = minf(Ajustes.PERSONAJES[q].vida, reserva[q][0] + dt * 2.5)
 		_t_quema -= dt
 		if _t_quema <= 0.0 and get_child(1).calientes.any(func(c): return c.has_point(jugador.global_position + Vector3.UP * 0.05)):
 			_t_quema = 0.6
@@ -254,6 +261,75 @@ func acompanar(quien: String) -> Aliado:
 	return Aliado.crear(self, quien, jugador.global_position + atras * 1.6 + atras.cross(Vector3.UP) * (1.5 if aliados.size() % 2 else -1.5))
 
 
+## Byte y Jade se alternan con TAB: el que no se maneja queda como compañero y se va recuperando.
+func formar_equipo(quienes: Array) -> void:
+	equipo = quienes
+	for q: String in quienes:
+		if q != jugador.clave:
+			acompanar(q)
+			if not reserva.has(q):
+				reserva[q] = [Ajustes.PERSONAJES[q].vida, 50.0]
+
+
+func relevar(a := "") -> bool:
+	if equipo.size() < 2 or jugador.nave:
+		return false
+	var i := equipo.find(jugador.clave)
+	var nuevo: String = a if a else equipo[(i + 1) % equipo.size()]
+	if reserva.get(nuevo, [0.0])[0] < 1.0:
+		hud.avisar("%s se está recuperando" % Retratos.nombre(nuevo), Color("ff6a5a"))
+		return false
+	var viejo := jugador
+	reserva[viejo.clave] = [viejo.vida, viejo.energia]
+	for al: Aliado in aliados:
+		if al.clave == nuevo:
+			al.ser(viejo.clave)
+			break
+	mundo.remove_child(viejo)
+	viejo.queue_free()
+	poner_jugador(nuevo, viejo.position, viejo.giro)
+	jugador.altura = viejo.altura
+	jugador.vida = reserva[nuevo][0]
+	jugador.energia = reserva[nuevo][1]
+	jugador.linterna.visible = viejo.linterna.visible
+	jugador.bot = viejo.bot
+	reserva.erase(nuevo)
+	Efectos.onda(mundo, jugador.global_position + Vector3.UP * 0.3, jugador.datos.color, 3.0)
+	sonido.sonar(["clic"], -4.0, 1.3)
+	return true
+
+
+## Si el que se maneja cae, entra el otro (si le queda con qué).
+func relevo() -> bool:
+	for q: String in equipo:
+		if q != jugador.clave and reserva.get(q, [0.0])[0] >= 25.0:
+			jugador.vida = 0.0
+			hud.avisar("¡%s te releva!" % Retratos.nombre(q), Ajustes.PERSONAJES[q].color)
+			return relevar(q)
+	return false
+
+
+## Secuencia de teclas contra reloj. Se frena la acción.
+func hackear(largo := 5, segundos := 6.0, titulo := "HACKEO") -> void:
+	hackeo = Hackeo.new(largo, segundos, titulo)
+	estado = HACKEO
+	get_tree().paused = true
+	await hackeo_listo
+	hechos["errores_hackeo"] = hechos.get("errores_hackeo", 0) + hackeo.errores
+	hackeo = null
+	estado = JUGANDO
+	get_tree().paused = false
+
+
+## Terminal que se hackea con E y abre una persiana.
+func terminal(lugar: Vector3, puerta: Objetos.Persiana, largo := 5) -> Interactivo:
+	return Interactivo.crear(mundo, lugar, "hackear la terminal", func():
+		await hackear(largo)
+		sonido.sonar(["powerup"], -4.0)
+		if puerta:
+			puerta.abrir())
+
+
 func despedir(quien: String) -> void:
 	for a: Aliado in aliados.duplicate():
 		if a.clave == quien:
@@ -311,6 +387,20 @@ func estampida(segundos: float, filas: Array, cada := 0.85) -> void:
 			await esperar(cada * 0.35)
 		await esperar(cada)
 	await esperar(1.5)
+
+
+## En el espacio: tandas de cazas y asteroides que vienen de frente. `tandas`: [[tipos, cada cuánto]…]
+func volar(tandas: Array) -> void:
+	for tanda: Array in tandas:
+		for tipo: String in tanda[0]:
+			var v := jugador.ventana
+			var p := Vector3(randf_range(v.position.x, v.end.x), randf_range(v.position.y, v.end.y), jugador.global_position.z - 95.0)
+			var e := Enemigo.crear(self, tipo, p, escala)
+			if tipo == "asteroide":
+				e.modelo.scale = Vector3.ONE * randf_range(0.8, 1.5)
+				e._embestida = (jugador.global_position + Vector3(randf_range(-6, 6), randf_range(-4, 4), 0) - p).normalized()
+			await esperar(tanda[1])
+	await hasta(func(): return quedan() == 0)
 
 
 ## Meteoros alrededor del jugador, sin frenar el guion. Un techo los para.
@@ -452,7 +542,7 @@ func _empezar_linea() -> void:
 		if _toma:
 			_toma = [e.global_position + _toma[0], e.global_position + _toma[1]]
 	elif plano.is_empty():
-		var quienes := {byte = jugador}
+		var quienes := {jugador.clave: jugador}
 		quienes.merge(actores)
 		for q: String in quienes:
 			if is_instance_valid(quienes[q]):
@@ -499,6 +589,8 @@ func _soltar_toma() -> void:
 
 
 func _process(dt: float) -> void:
+	if estado == HACKEO:
+		hackeo.avanzar(dt)
 	if _con_toma and _toma:                               # se acerca de a poco mientras habla
 		_t_toma += dt
 		_camara_cine.look_at_from_position(_toma[0].lerp(_toma[1], minf(0.12, _t_toma * 0.015)), _toma[1])
@@ -536,6 +628,17 @@ func _entrada(evento: InputEvent) -> bool:
 					_empezar_linea()
 			return true
 		return false
+	if estado == HACKEO:
+		for a: String in Hackeo.ACCIONES:
+			if evento.is_action_pressed(a):
+				sonido.sonar(["clic"], -6.0, 1.0 + hackeo.indice * 0.1 if hackeo.apretar(a) else 0.5)
+				if hackeo.completo():
+					hackeo_listo.emit()
+				return true
+		return false
+	if estado == JUGANDO and evento.is_action_pressed("relevar"):
+		relevar()
+		return true
 	if estado == CINE:
 		if evento.is_action_pressed("pausa"):
 			_saltando = true

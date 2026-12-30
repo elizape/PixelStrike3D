@@ -1,5 +1,10 @@
 extends SceneTree
 ## Saca las fotos de los personajes que no tienen sprite 2D: godot --path . -s pruebas/retratos.gd
+## [modelo, nombre del retrato, tamaño, altura]
+const LISTA := [["bellum", "bellum"], ["ferox", "ferox"], ["civil_2", "vecina"], ["tuk", "tuk", 0.85, 0.1], ["iri", "iri", 0.85, 0.1], ["mon", "mon", 0.85, 0.1],
+	["vecino", "vecino", 0.85, 0.1], ["guardia", "guardia", 0.85, 0.1], ["drax", "drax", 0.72, 0.18], ["sarn", "sarn", 0.72, 0.18], ["oru", "oru", 0.62, 0.62], ["sombra", "sombra", 0.95, 0.0]]
+
+
 func _initialize() -> void:
 	var vista := SubViewport.new()
 	vista.size = Vector2i(112, 112)
@@ -22,9 +27,12 @@ func _initialize() -> void:
 	we.environment.ambient_light_color = Color.WHITE
 	we.environment.ambient_light_energy = 0.5
 	vista.add_child(we)
-	for par in [["bellum", "bellum"], ["ferox", "ferox"], ["civil_2", "vecina"]]:
+	for par in LISTA:
 		var m := Modelo.new(par[0])
 		m.rotation.y = -0.45
+		if par.size() > 2:
+			m.scale = Vector3.ONE * par[2]
+			m.position.y = par[3]
 		vista.add_child(m)
 		for i in 4:
 			await process_frame

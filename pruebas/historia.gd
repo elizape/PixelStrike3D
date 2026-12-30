@@ -47,6 +47,15 @@ func _initialize() -> void:
 		t_linea += 1.0 / 60.0
 		if juego.jugador.bot != mando:                  # cambió de personaje
 			juego.jugador.bot = mando
+		if juego.estado == Juego.HACKEO:
+			if t_linea > 0.25:
+				t_linea = 0.0
+				if juego.hackeo.indice == 2:
+					await foto("t%d_%03d_hackeo" % [juego.tramo, int(t)])
+				juego.hackeo.apretar(juego.hackeo.secuencia[juego.hackeo.indice])
+				if juego.hackeo.completo():
+					juego.hackeo_listo.emit()
+			continue
 		if juego.estado in [Juego.DIALOGO, Juego.CINE]:
 			if t_linea > (1.4 if juego.estado == Juego.DIALOGO or not carpeta else 2.6):
 				if carpeta and not (juego.estado == Juego.DIALOGO and juego.hud.linea_completa() == false):
@@ -90,6 +99,8 @@ func mando() -> Dictionary:
 	var j := juego.jugador
 	var m := {mover = Vector2.ZERO, disparar = false, apuntar = false, esquivar = false, especial = false}
 	_t_e -= 1.0 / 60.0
+	if j.nave:
+		return _volar(m)
 	var peleando := pelear(juego, m) or _romper(m)
 	m.especial = m.especial and juego.usable() == null
 	var u := juego.usable()
@@ -159,3 +170,17 @@ func _ir(m: Dictionary, a: Vector3) -> void:
 	_desvio -= 1.0 / 60.0
 	d = d.rotated(Vector3.UP, -j.giro + (1.6 * _signo if _desvio > 0.0 else 0.0))
 	m.mover = Vector2(d.x, d.z).normalized()
+
+
+## En la nave: le tira al más cercano y se corre de lo que le viene encima.
+func _volar(m: Dictionary) -> Dictionary:
+	pelear(juego, m)
+	var j := juego.jugador
+	m.mover = Vector2(sin(t * 0.8), cos(t * 1.1)) * 0.6
+	for n in juego.mundo.get_children():
+		if (n is Bala and not n.del_jugador) or (n is Enemigo and n.tipo == "asteroide"):
+			var d: Vector3 = n.global_position - j.global_position
+			if d.z > -22.0 and d.z < 2.0 and Vector2(d.x, d.y).length() < 4.0:
+				m.mover = Vector2(-signf(d.x), signf(d.y))
+				m.esquivar = d.z > -8.0
+	return m

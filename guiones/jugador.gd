@@ -17,6 +17,9 @@ var bot := Callable()                  # los tests manejan al jugador con esto
 
 var modelo: Modelo
 var camara := Camera3D.new()
+var nave: MeshInstance3D               # si está puesta, vuela en vez de caminar
+var ventana := AABB()                  # por dónde puede volar
+var linterna := SpotLight3D.new()
 var _brazo := SpringArm3D.new()
 var _hombro := 0.75                    # corrimiento de la cámara a la derecha
 var _enfriamiento := 0.0
@@ -63,6 +66,13 @@ func _ready() -> void:
 	relleno.light_color = Color("ffe9dc")
 	relleno.rotation.x = -0.35
 	camara.add_child(relleno)
+	linterna.visible = false
+	linterna.spot_range = 32.0
+	linterna.spot_angle = 26.0
+	linterna.light_energy = 5.0
+	linterna.light_color = Color("fff2d0")
+	linterna.position = Vector3(0.3, -0.1, -1.0)
+	camara.add_child(linterna)
 	_ubicar_camara(1.0)
 
 
@@ -71,6 +81,9 @@ func _unhandled_input(evento: InputEvent) -> void:
 		var s := Ajustes.SENSIBILIDAD * camara.fov / Ajustes.CAMPO_VISUAL
 		giro -= evento.relative.x * s
 		altura = clampf(altura - evento.relative.y * s, -1.1, 0.8)
+		if nave:
+			giro = clampf(giro, -0.8, 0.8)
+			altura = clampf(altura, -0.5, 0.45)
 
 
 func _mando() -> Dictionary:
@@ -90,6 +103,9 @@ func _physics_process(dt: float) -> void:
 		efectos[clave] -= dt
 		if efectos[clave] <= 0.0:
 			efectos.erase(clave)
+	if nave:
+		_volar(m, dt)
+		return
 	var hacia := Vector3(m.mover.x, 0, m.mover.y).rotated(Vector3.UP, giro)
 	if m.esquivar and espera_esquive <= 0.0:
 		esquivando = Ajustes.ESQUIVE_DURACION
@@ -128,6 +144,42 @@ func _physics_process(dt: float) -> void:
 	_apuntar_camara(m.apuntar, dt)
 
 
+## Pilotear: W y S suben y bajan, A y D van a los costados. Lo que se mueve es el espacio.
+func subir_a_la_nave(donde: AABB) -> void:
+	ventana = donde
+	modelo.visible = false
+	collision_mask = 0
+	nave = MeshInstance3D.new()
+	nave.mesh = Bestiario.nave_prestada()
+	nave.position.y = 0.9
+	nave.layers = 1 | Modelo.CAPA
+	add_child(nave)
+	giro = 0.0
+	altura = 0.0
+
+
+func _volar(m: Dictionary, dt: float) -> void:
+	if m.esquivar and espera_esquive <= 0.0:              # tonel
+		esquivando = Ajustes.ESQUIVE_DURACION
+		espera_esquive = Ajustes.ESQUIVE_ESPERA
+		_dir_esquive = Vector3(signf(m.mover.x) if m.mover.x else 1.0, 0, 0)
+		juego.sonido.sonar(["esquive"], -8.0, 1.0)
+	var meta := Vector3(m.mover.x, -m.mover.y, 0) * 15.0
+	if esquivando > 0.0:
+		esquivando -= dt
+		meta.x = _dir_esquive.x * 26.0
+	velocity = velocity.move_toward(meta, dt * 90.0)
+	global_position = (global_position + velocity * dt).clamp(ventana.position, ventana.end)
+	nave.rotation = nave.rotation.lerp(Vector3(velocity.y * 0.025 + altura * 0.4, giro * 0.6 - velocity.x * 0.01, -velocity.x * 0.035), minf(1.0, dt * 9.0))
+	if esquivando > 0.0:
+		nave.rotation.z = -_dir_esquive.x * TAU * (1.0 - esquivando / Ajustes.ESQUIVE_DURACION)
+	if m.especial and energia >= Ajustes.ENERGIA_MAX:
+		_especial()
+	elif m.disparar and _enfriamiento <= 0.0:
+		_disparar()
+	_apuntar_camara(m.apuntar, dt)
+
+
 func _process(dt: float) -> void:
 	_ubicar_camara(1.0 - exp(-38.0 * dt))
 	if _temblor > 0.0:                    # sacude la cámara, no la interfaz
@@ -145,7 +197,8 @@ func _ubicar_camara(cuanto: float) -> void:
 
 func _apuntar_camara(apunta: bool, dt: float) -> void:
 	var k := minf(1.0, dt * 12.0)
-	_brazo.spring_length = lerpf(_brazo.spring_length, Ajustes.CAMARA_APUNTANDO if apunta else Ajustes.CAMARA_DISTANCIA, k)
+	var lejos := Ajustes.CAMARA_APUNTANDO if apunta else Ajustes.CAMARA_DISTANCIA
+	_brazo.spring_length = lerpf(_brazo.spring_length, lejos + (6.0 if nave else 0.0), k)
 	_hombro = lerpf(_hombro, 0.95 if apunta else 0.75, k)
 	camara.fov = lerpf(camara.fov, Ajustes.CAMPO_APUNTANDO if apunta else Ajustes.CAMPO_VISUAL, k)
 
@@ -269,6 +322,8 @@ func recibir_danio(cantidad: float, desde: Vector3) -> void:
 	juego.golpe_recibido(desde)
 	if antes > Ajustes.VIDA_CRITICA and vida <= Ajustes.VIDA_CRITICA and vida > 0.0:
 		juego.sonido.sonar(["latido"], 0.0)
+	if vida <= 0.0 and juego.relevo():
+		return
 	if vida <= 0.0:
 		Efectos.estallar(juego.mundo, global_position + Vector3.UP, datos.color, 40, 8.0, 0.18, 1.2)
 		modelo.visible = false

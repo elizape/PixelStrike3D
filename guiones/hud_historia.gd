@@ -6,6 +6,7 @@ const LETRAS_POR_SEGUNDO := 48.0
 
 var t_plano := 0.0
 var _letras := 0.0
+var _t_fundido := 0.0
 var _radio: Array = []                 # [quién, texto, s que quedan]
 var _objetivo := ""
 var _t_objetivo := 0.0
@@ -20,10 +21,16 @@ func _process(dt: float) -> void:
 		_objetivo = h.objetivo
 		_t_objetivo = 0.0
 	_t_objetivo += dt
+	_t_fundido = maxf(0.0, _t_fundido - dt)
 	if _radio and juego.estado == Juego.JUGANDO:
 		_radio[2] -= dt
 		if _radio[2] <= 0.0:
 			_radio = []
+
+
+## Pantalla en negro un instante, para cambiar de lugar.
+func fundir() -> void:
+	_t_fundido = 1.2
 
 
 func radio(quien: String, texto: String) -> void:
@@ -52,6 +59,8 @@ func _draw() -> void:
 		_dibujar_plano(h.plano)
 	elif h.estado != Juego.DIALOGO:
 		super()
+	if _t_fundido > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, clampf(1.7 - absf(_t_fundido - 0.6) * 3.0, 0.0, 1.0)))
 	if h.estado == Juego.DIALOGO and h.plano.is_empty():
 		draw_rect(Rect2(0, 0, size.x, 70), Color.BLACK)
 		draw_rect(Rect2(0, size.y - 70, size.x, 70), Color.BLACK)
@@ -59,8 +68,45 @@ func _draw() -> void:
 		_dibujar_dialogo(h.lineas[0])
 
 
+func _dibujar_hackeo(k: Hackeo, medio: Vector2) -> void:
+	_velo(0.35)
+	var ancho := maxf(620.0, k.secuencia.size() * 96.0 + 90.0)
+	_panel(Rect2(medio - Vector2(ancho / 2, 140), Vector2(ancho, 270)), Color8(255, 90, 80) if k.t_error > 0.0 else CIAN)
+	_texto(k.titulo, 32, DORADO, medio + Vector2(0, -88))
+	for i in k.secuencia.size():
+		var p := medio + Vector2((i - (k.secuencia.size() - 1) / 2.0) * 96.0, -10)
+		var hecha := i < k.indice
+		draw_rect(Rect2(p - Vector2(36, 36), Vector2(72, 72)), Color8(20, 90, 60) if hecha else VACIO)
+		if i == k.indice:
+			_marco(Rect2(p - Vector2(40, 40), Vector2(80, 80)), DORADO)
+		_texto(Hackeo.ACCIONES[k.secuencia[i]], 40, Color8(120, 255, 150) if hecha else Color.WHITE, p + Vector2(0, 14))
+	draw_rect(Rect2(medio + Vector2(-ancho / 2 + 30, 62), Vector2(ancho - 60, 14)), VACIO)
+	draw_rect(Rect2(medio + Vector2(-ancho / 2 + 30, 62), Vector2((ancho - 60) * k.restante / k.segundos, 14)), ENERGIA)
+	_texto("Repetí la secuencia con W A S D", 18, GRIS, medio + Vector2(0, 108))
+
+
+## El compañero con el que se puede alternar.
+func _dibujar_reserva(h: Historia) -> void:
+	var y := 160.0
+	for q: String in h.reserva:
+		var d: Dictionary = Ajustes.PERSONAJES[q]
+		_panel(Rect2(12, y, 250, 44), d.color)
+		_texto("TAB: " + d.nombre.get_slice(" ", 0), 16, d.color, Vector2(28, y + 28), HORIZONTAL_ALIGNMENT_LEFT)
+		draw_rect(Rect2(146, y + 16, 100, 12), VACIO)
+		draw_rect(Rect2(146, y + 16, 100.0 * h.reserva[q][0] / d.vida, 12), Color8(226, 40, 48))
+		y += 50.0
+
+
 func _del_modo(medio: Vector2) -> void:
 	var h: Historia = juego
+	if h.hackeo:
+		_dibujar_hackeo(h.hackeo, medio)
+	if h.equipo.size() > 1 and not h.jugador.nave:
+		_dibujar_reserva(h)
+	if h.sospecha > 0.0 and h.estado == Juego.JUGANDO:
+		_texto("TE ESTÁN VIENDO", 22, Color8(255, 90, 60), medio + Vector2(0, 170))
+		draw_rect(Rect2(medio + Vector2(-150, 184), Vector2(300, 16)), VACIO)
+		draw_rect(Rect2(medio + Vector2(-147, 187), Vector2(294 * minf(1.0, h.sospecha), 10)), Color8(255, 90, 60))
 	var x := size.x - 178
 	_texto("CAPÍTULO %d" % h.numero, 24, DORADO, Vector2(x, 122))
 	_texto("Cristales: %d" % h.cristales + ("    Chapas: %d/3" % h.chapas if h.hay_chapas else ""), 17, ENERGIA, Vector2(x, 150))
