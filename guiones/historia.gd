@@ -346,7 +346,8 @@ func argolla() -> Argolla:
 		if not a.activa or d.length() > a.alcance or jugador.global_position.distance_to(a.llegada) < 3.0:
 			continue
 		if jugador.bot.is_valid():                          # las pruebas usan la que pide el guion
-			if a == gancho_pedido:
+			var sube: bool = gancho_pedido == null and marca != null and marca.y > jugador.global_position.y + 3.0 and a.llegada.y > jugador.global_position.y + 3.0 and a.llegada.distance_to(marca) < 14.0
+			if a == gancho_pedido or sube:
 				return a
 			continue
 		var k := frente.dot((a.global_position - jugador.camara.global_position).normalized())
@@ -533,6 +534,21 @@ func terminal(lugar: Vector3, puerta: Objetos.Persiana, largo := 5) -> Interacti
 		sonido.sonar(["powerup"], -4.0)
 		if puerta:
 			puerta.abrir())
+
+
+## Pasa a manejar a otro en otro lugar: para los tramos que arrancan con otra pareja.
+func empezar_con(quien: String, lugar: Vector3, giro := 0.0) -> void:
+	for a: Aliado in aliados.duplicate():
+		despedir(a.clave)
+	reserva.clear()
+	equipo = []
+	var bot := jugador.bot
+	mundo.remove_child(jugador)
+	jugador.queue_free()
+	poner_jugador(quien, lugar, giro)
+	jugador.bot = bot
+	_firmes = []
+	apoyo = null
 
 
 func despedir(quien: String) -> void:

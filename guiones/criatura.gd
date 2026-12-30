@@ -194,6 +194,10 @@ func oir(lugar: Vector3) -> void:
 
 func _oyente(_dt: float, dist: float, frente: Vector3) -> Vector3:
 	var d := (_oido - global_position) * Vector3(1, 0, 1)
+	if _t_contacto > 1.0 and _t_contacto < 1.2:                      # mordió: suelta y vuelve a escuchar
+		_t_contacto = 4.5
+		_estado = CANSADO
+		_t_estado = 2.0
 	match _estado:
 		CORRE:
 			if dist < 2.6 and juego.jugador.velocity.length() > 1.0:        # pegado, lo siente igual

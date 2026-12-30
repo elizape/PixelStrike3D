@@ -113,7 +113,7 @@ func mando() -> Dictionary:
 	if juego.orden() and _t_e <= 0.0:
 		_t_e = 1.0
 		juego.dar_orden()
-	if juego.gancho_pedido and juego.argolla():
+	if juego.numero > 9 and juego.argolla():
 		m.gancho = true
 	var peleando := pelear(juego, m) or _romper(m)
 	m.especial = m.especial and juego.usable() == null

@@ -176,7 +176,7 @@ func _dibujar_argolla(a: Argolla) -> void:
 
 ## Cuánto se escucha: verde despacio, rojo corriendo o tirando.
 func _dibujar_ruido(volumen: float) -> void:
-	var c := Vector2(size.x / 2.0 - 90, size.y - 172)
+	var c := Vector2(size.x / 2.0 - 90, size.y - 214)
 	_texto("RUIDO", 16, GRIS, c + Vector2(-34, 14))
 	for i in 9:
 		var llega := volumen > i * 2.6 + 0.4
