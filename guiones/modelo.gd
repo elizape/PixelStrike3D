@@ -339,8 +339,14 @@ static func _mallas_bellum() -> Dictionary:
 	var acero := Color("a9adb8")
 	var oscuro := Color("35181f")
 	var piel := Color("8a5a3c")
-	var cabeza := _cabeza(piel, Color("ece6da"), Color("1a1210"))
-	cabeza.caja(_v(-6, 8, -6), _v(6, 8, -5), Color("ffcf4a"))                    # vincha de cadete
+	var pelo := Color("2a1c1a")
+	var cabeza := Voxel.new().caja_redonda(_v(-5, 0, -5), _v(5, 11, 5), piel, 0.03)
+	cabeza.caja_redonda(_v(-5, 10, -5), _v(5, 13, 5), pelo).caja(_v(-5, 8, 2), _v(5, 11, 5), pelo)      # pelo corto
+	for lado in [-1, 1]:
+		cabeza.pintar(_v(lado * 3 - 1, 5, -5), _v(lado * 3, 7, -5), Color("1a1210"))
+		cabeza.pintar(_v(lado * 3 - 1, 8, -5), _v(lado * 3 + 1, 8, -5), pelo)
+	cabeza.pintar(_v(-1, 2, -5), _v(1, 2, -5), piel.darkened(0.4))
+	cabeza.caja(_v(-6, 9, -6), _v(6, 9, 5), Color("ffcf4a"))                                             # vincha de cadete
 	var torso := _torso(bordo, acero, oscuro, 5)
 	torso.caja_redonda(_v(-9, 7, -3), _v(-5, 12, 3), acero).caja_redonda(_v(5, 7, -3), _v(9, 12, 3), acero)
 	torso.caja(_v(-1, 5, -5), _v(1, 7, -5), Color("ffcf4a"), true).caja(_v(-4, 2, 4), _v(4, 10, 6), oscuro)
