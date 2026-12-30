@@ -15,6 +15,7 @@ var _tableros := 0
 
 func _init() -> void:
 	numero = 1
+	hay_chapas = true
 	nombre = "Primer contacto"
 	fondo = -14.0
 	tramos = [_calle, _mercado, _bestias, _vorr]

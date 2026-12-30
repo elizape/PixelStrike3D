@@ -6,6 +6,9 @@ const PERSONAJES := ["byte", "jade", "bellum", "ferox"]
 const CONTROLES := [["W A S D", "moverse"], ["Mouse", "mirar"], ["Clic izquierdo o P", "disparar"], ["Clic derecho", "apuntar"],
 	["Espacio", "esquivar"], ["E", "usar lo que está cerca / habilidad especial"], ["M o Esc", "pausa"], ["F11", "pantalla completa"]]
 
+const TITULOS := ["PRIMER CONTACTO", "EL NIDO", "LA JAURÍA", "EL TRONO DE FUEGO", "LA NAVE EQUIVOCADA", "LOS EXTRANJEROS", "CERO SIGILO",
+	"EL QUE VOLVIÓ DE LAS SOMBRAS", "VACACIONES", "ABADDON", "LA CIUDAD DE HUESO", "LAS MINAS", "EL VOLCÁN", "EL REY DE ABADDON"]
+
 var principal: Principal
 var pagina := "inicio"
 var indice := 0
@@ -45,9 +48,16 @@ func opciones() -> Array:
 		"inicio": return ["MODO HISTORIA", "MODO ARCADE", "CONTROLES", "SALIR"]
 		"historia":
 			var g := Historia.guardado()
-			if g.capitulo == 1 and g.tramo > 0:
-				return ["CONTINUAR", "EMPEZAR DE NUEVO", "VOLVER"]
-			return ["CAPÍTULO 1: PRIMER CONTACTO", "VOLVER"]
+			var empezada: bool = g.capitulo > 1 or g.tramo > 0
+			var lista := ["CONTINUAR: CAPÍTULO %d" % g.capitulo] if empezada else ["CAPÍTULO 1: " + TITULOS[0]]
+			if g.maximo > 1:
+				lista.append("ELEGIR CAPÍTULO")
+			elif empezada:
+				lista.append("EMPEZAR DE NUEVO")
+			return lista + ["VOLVER"]
+		"capitulos":
+			var n := mini(Historia.guardado().maximo, Principal.CAPITULOS)
+			return range(n).map(func(i): return "%d. %s" % [i + 1, TITULOS[i]]) + ["VOLVER"]
 	return []
 
 
@@ -122,12 +132,20 @@ func _elegir() -> void:
 				3: get_tree().quit()
 		"historia":
 			var op: String = opciones()[indice]
-			if op == "CONTINUAR":
-				principal.jugar_historia.call_deferred(Historia.guardado().tramo, false)
+			if op.begins_with("CONTINUAR"):
+				var g := Historia.guardado()
+				principal.jugar_historia.call_deferred(g.capitulo, g.tramo, g.tramo == 0)
 			elif op == "VOLVER":
 				_ir("inicio")
+			elif op == "ELEGIR CAPÍTULO":
+				_ir("capitulos")
 			else:
-				principal.jugar_historia.call_deferred(0, true)
+				principal.jugar_historia.call_deferred(1)
+		"capitulos":
+			if indice == opciones().size() - 1:
+				_ir("historia")
+			else:
+				principal.jugar_historia.call_deferred(indice + 1)
 		"personajes":
 			principal.jugar_arcade.call_deferred(PERSONAJES[elegido])
 		"controles":
@@ -143,6 +161,8 @@ class Lienzo extends Hud:
 		queue_redraw()
 
 	func _caja(i: int) -> Rect2:
+		if menu.pagina == "capitulos":                 # dos columnas: son muchos
+			return Rect2(110 + (i % 2) * 600, 370 + (i / 2) * 58, 580, 50)
 		return Rect2(110, 370 + i * 78, 620, 62)
 
 	func apuntado() -> int:
@@ -172,8 +192,8 @@ class Lienzo extends Hud:
 			draw_rect(r.grow(-6), Color(FONDO, 0.9 if este else 0.55))
 			if este:
 				_marco(r, DORADO)
-			_texto(ops[i], 28, DORADO if este else Color.WHITE, r.position + Vector2(28, 41), HORIZONTAL_ALIGNMENT_LEFT)
-		_texto("W / S o mouse para elegir, Enter o clic para entrar", 18, GRIS, Vector2(110, 800), HORIZONTAL_ALIGNMENT_LEFT)
+			_texto(ops[i], 28 if r.size.y > 55 else 22, DORADO if este else Color.WHITE, r.position + Vector2(28, r.size.y / 2 + 10), HORIZONTAL_ALIGNMENT_LEFT)
+		_texto("W / S o mouse para elegir, Enter o clic para entrar", 18, GRIS, Vector2(110, 850), HORIZONTAL_ALIGNMENT_LEFT)
 
 	func _dibujar_personaje() -> void:
 		var d: Dictionary = Ajustes.PERSONAJES[PERSONAJES[menu.elegido]]

@@ -2,7 +2,8 @@ class_name Bala
 extends Node3D
 ## Bala de cualquiera de los dos bandos. Barre con un rayo lo que avanza en cada paso, así nunca se saltea un blanco.
 
-const MUNDO := 1
+const MUNDO := 1 | 8                  # paredes y puertas
+const PUERTA := 8                     # las puertas no cuentan al calcular caminos: se pueden abrir
 const JUGADOR := 2
 const ENEMIGOS := 4
 
@@ -29,6 +30,8 @@ static func crear(en: Juego, desde: Vector3, vel: Vector3, danio_: float, del_ju
 		fusil = [Color("ffb52e"), Vector3(0.09, 0.09, 0.9)],
 		plasma = [Color("d050ff"), Vector3(0.2, 0.2, 0.75)],
 		fuego = [Color("ff7a1e"), Vector3(0.42, 0.42, 0.42)],
+		acido = [Color("9cff3a"), Vector3(0.5, 0.5, 0.5)],
+		laser = [Color("ff3a4a"), Vector3(0.12, 0.12, 1.6)],
 		pistola = [Color("8cff96"), Vector3(0.1, 0.1, 0.55)],
 		perdigon = [Color("ff8a3c"), Vector3(0.08, 0.08, 0.35)],
 		disco = [Color("50ffe0"), Vector3(0.7, 0.08, 0.7)],
@@ -59,7 +62,7 @@ func _physics_process(dt: float) -> void:
 		return
 	var hasta := global_position + velocidad * dt
 	if especial:
-		for e: Enemigo in juego.enemigos():
+		for e: Node3D in juego.enemigos() + juego.blancos():
 			var cerca := Geometry3D.get_closest_point_to_segment(e.centro(), global_position, hasta)
 			if not _tocados.has(e) and cerca.distance_to(e.centro()) < Ajustes.RADIO_ESPECIAL:
 				_tocados[e] = true

@@ -77,6 +77,12 @@ const DURACION_ITEM := 14.0
 const JEFES := {
 	vorr = {vida = 520.0, danio = 9.0, contacto = 16.0, velocidad = 4.2, cadencia = 1.6, bala = 20.0,
 		xp = 200, color = Color8(255, 105, 200), radio = 0.8, alto = 3.0},
+	madre = {vida = 850.0, danio = 11.0, contacto = 18.0, velocidad = 3.2, cadencia = 1.6, bala = 13.0,
+		xp = 300, color = Color("5adf4a"), radio = 1.7, alto = 4.4, modelo = "crawler", tam = 2.1},
+	alfa = {vida = 800.0, danio = 11.0, contacto = 18.0, velocidad = 6.0, cadencia = 1.6, bala = 18.0,
+		xp = 350, color = Color("20a8ff"), radio = 1.5, alto = 3.2, modelo = "zyrak", tam = 2.0, lejos = 18.0, cerca = 9.0},
+	kratos = {vida = 1500.0, danio = 12.0, contacto = 18.0, velocidad = 4.6, cadencia = 1.6, bala = 17.0,
+		xp = 600, color = Color("ff5a3a"), radio = 1.0, alto = 3.3, tam = 1.55, lejos = 17.0, cerca = 7.0},
 }
 
 const TECLAS := {

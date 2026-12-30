@@ -2,6 +2,8 @@ class_name Principal
 extends Node
 ## Arranca el juego: muestra el menú y crea el modo elegido.
 
+const CAPITULOS := 3                    # hasta dónde llega la historia
+
 var modo: Juego
 var menu: Menu
 
@@ -28,17 +30,22 @@ func jugar_arcade(personaje: String) -> void:
 	add_child(modo)
 
 
-func jugar_historia(tramo := 0, intro := true, muertes := 0) -> void:
+func jugar_historia(capitulo := 1, tramo := 0, intro := true, muertes := 0) -> void:
 	_sacar_menu()
 	_sacar_modo()
-	var h := Capitulo1.new()
+	var h := capitulo_nuevo(capitulo)
 	h.tramo = tramo
 	h.con_intro = intro
 	h.muertes = muertes
 	h.pidio_salir.connect(ir_al_menu)
-	h.pidio_reintentar.connect(func(): jugar_historia(h.tramo, false, h.muertes), CONNECT_DEFERRED)
+	h.pidio_reintentar.connect(func(): jugar_historia(capitulo, h.tramo, false, h.muertes), CONNECT_DEFERRED)
+	h.pidio_seguir.connect(func(): jugar_historia(capitulo + 1), CONNECT_DEFERRED)
 	modo = h
 	add_child(h)
+
+
+static func capitulo_nuevo(n: int) -> Historia:
+	return load("res://guiones/capitulos/capitulo_%d.gd" % n).new()
 
 
 func _sacar_modo() -> void:

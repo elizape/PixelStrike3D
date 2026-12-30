@@ -147,6 +147,8 @@ func animar(dt: float, velocidad: float, maxima: float) -> void:
 
 
 func poner_postura(cual: String, con_arma := false) -> void:
+	if not _brazos:                          # las bestias no posan
+		return
 	postura = cual
 	peso = 1.0
 	piezas.arma.visible = (con_arma or cual == "") and tipo not in CIVILES

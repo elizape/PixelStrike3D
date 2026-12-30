@@ -63,15 +63,15 @@ func _del_modo(medio: Vector2) -> void:
 	var h: Historia = juego
 	var x := size.x - 178
 	_texto("CAPÍTULO %d" % h.numero, 24, DORADO, Vector2(x, 122))
-	_texto("Cristales: %d    Chapas: %d/3" % [h.cristales, h.chapas], 17, ENERGIA, Vector2(x, 150))
+	_texto("Cristales: %d" % h.cristales + ("    Chapas: %d/3" % h.chapas if h.hay_chapas else ""), 17, ENERGIA, Vector2(x, 150))
 	if h.estado == Juego.VICTORIA:
 		_velo(minf(0.75, t_estado))
 		_texto("CAPÍTULO %d COMPLETO" % h.numero, 70, DORADO, medio + Vector2(0, -130))
 		_texto(h.nombre, 34, Color.WHITE, medio + Vector2(0, -70))
 		_texto(_resumen(), 28, ENERGIA, medio + Vector2(0, 0))
-		_texto("Cristales: %d     Chapas del escuadrón: %d de 3" % [h.cristales, h.chapas], 26, Color.WHITE, medio + Vector2(0, 45))
+		_texto("Cristales: %d" % h.cristales + ("     Chapas del escuadrón: %d de 3" % h.chapas if h.hay_chapas else ""), 26, Color.WHITE, medio + Vector2(0, 45))
 		if fmod(_t, 1.0) < 0.65:
-			_texto("Enter: volver al menú", 26, Color.WHITE, medio + Vector2(0, 130))
+			_texto(("Enter: capítulo %d     T: volver al menú" % (h.numero + 1) if h.numero < Principal.CAPITULOS else "Enter: volver al menú"), 26, Color.WHITE, medio + Vector2(0, 130))
 		return
 	if h.estado != Juego.JUGANDO:
 		return

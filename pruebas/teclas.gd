@@ -83,7 +83,7 @@ func _probar() -> void:
 	for i in 8:
 		await tecla(KEY_ENTER)
 	revisar(p.modo.estado == Juego.JUGANDO, "Enter pasa los diálogos")
-	p.jugar_historia(1, false)
+	p.jugar_historia(1, 1, false)
 	await esperar(20)
 	var h: Historia = p.modo
 	h.jugador.global_position = Mapa1.TABLERO_1 + Vector3(0, 0.1, -1)

@@ -28,6 +28,9 @@ var _t_lado := 0.0
 var _distancia := 10.0                  # a la que se planta un Raptor
 var _embestida := Vector3.ZERO
 var _linea: MeshInstance3D
+var _guia := Vector3.ZERO                # por dónde ir cuando no ve al jugador
+var _t_guia := 0.0
+var carrera := false                    # Zyrak de una estampida: corre derecho y se va
 
 
 static func crear(en: Juego, que: String, lugar: Vector3, escala: Dictionary) -> Enemigo:
@@ -53,7 +56,7 @@ func _ready() -> void:
 	forma.shape.height = maxf(datos.alto, datos.radio * 2.0)
 	forma.position.y = forma.shape.height / 2.0
 	add_child(forma)
-	modelo = Modelo.new(tipo)
+	modelo = Modelo.new(datos.get("modelo", tipo))
 	add_child(modelo)
 	_distancia = randf_range(8.0, 14.0)
 	_t_disparo = randf_range(0.5, 1.0) * datos.cadencia
@@ -95,6 +98,7 @@ func _physics_process(dt: float) -> void:
 	var quiere := Vector3.ZERO
 	if jugador.vida > 0.0:
 		match tipo:
+			_ when carrera: quiere = _correr_de_largo(dt)
 			"raptor": quiere = _raptor(dt, dist, frente)
 			"crawler": quiere = _crawler(dt, dist, frente)
 			"zyrak": quiere = _zyrak(dt, dist, frente)
@@ -107,6 +111,7 @@ func _physics_process(dt: float) -> void:
 		quiere += _separarse()
 	velocity = Vector3(quiere.x, velocity.y - 25.0 * dt, quiere.z)
 	move_and_slide()
+	Juego.subir_escalon(self, quiere)
 	if global_position.y < juego.fondo:              # se cayó del mapa
 		juego.enemigo_perdido(self)
 		return
@@ -178,6 +183,28 @@ func _zyrak(dt: float, dist: float, frente: Vector3) -> Vector3:
 	return Vector3.ZERO
 
 
+## En una estampida: marca la línea, la recorre entera y desaparece.
+func _correr_de_largo(dt: float) -> Vector3:
+	_t_estado -= dt
+	if _estado == MARCA:
+		modelo.fase += dt * 14.0
+		if _t_estado <= 0.0:
+			_estado = CORRE
+			_t_estado = _linea.mesh.size.z / datos.velocidad if is_instance_valid(_linea) else 1.0
+		return Vector3.ZERO
+	if _t_estado <= 0.0:
+		juego.enemigo_perdido(self)
+	return _embestida * datos.velocidad
+
+
+func largar(destino: Vector3) -> void:
+	carrera = true
+	_estado = MARCA
+	_t_estado = AVISO_ZYRAK
+	_embestida = ((destino - global_position) * Vector3(1, 0, 1)).normalized()
+	_marcar_linea(global_position.distance_to(destino))
+
+
 ## Devuelve true mientras está cargando el tiro: ese es el aviso para esquivar.
 func _apuntar_y_tirar(dt: float, puede: bool, aviso: float, forma: String) -> bool:
 	if _carga >= 0.0:
@@ -215,6 +242,12 @@ func _ve_al_jugador() -> bool:
 
 ## Si hay algo adelante, prueba con rumbos cada vez más abiertos.
 func _rodear(rumbo: Vector3) -> Vector3:
+	_t_guia -= get_physics_process_delta_time()
+	if _t_guia <= 0.0:                        # si hay una pared en el medio, sigue el camino
+		_t_guia = randf_range(0.3, 0.5)
+		_guia = Vector3.ZERO if _ve_al_jugador() else juego.rumbo_a(global_position, juego.jugador.global_position)
+	if _guia != Vector3.ZERO:
+		return _guia
 	if rumbo.length() < 0.1:
 		return rumbo
 	var espacio := get_world_3d().direct_space_state

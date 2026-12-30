@@ -1,16 +1,29 @@
 class_name Jefe
 extends Enemigo
-## Jefes de la historia. Usan los números de Ajustes.JEFES.
+## Jefes de la historia. Los números están en Ajustes.JEFES.
+##
+## Cada uno tiene su plan: una función `_plan_…` que va contando sus ataques con `await`, como los
+## generadores del juego 2D. Los ataques se arman con las piezas de más abajo.
+
+signal paso                             # cada cuadro de física en que puede actuar
 
 var titulo := ""
 var vida_max := 1.0
-var quieto := false                     # mientras se presenta
+var quieto := false                     # mientras se presenta o habla
+var fase := 1
+var intocable := false
 var refuerzos: Array = []               # lugares por donde pide ayuda
+var centro_pelea := Vector3.ZERO        # el medio de la arena
+var modo := "orbita"                    # orbita, acerca, planta o corre
+var _arranco := false
+var _reloj := 0.0
 var _turno := 0
 var _paso_plan := 0
 var _t_plan := 1.0
 var _tiros := 0
-var _rumbo := Vector3.ZERO
+var _vel_corre := 0.0
+var _choco := false
+var _cansado := false
 
 
 static func aparecer(en: Juego, que: String, nombre: String, lugar: Vector3) -> Jefe:
@@ -23,23 +36,191 @@ static func aparecer(en: Juego, que: String, nombre: String, lugar: Vector3) -> 
 	j.vida = j.datos.vida
 	j.vida_max = j.vida
 	j.position = lugar
+	j.centro_pelea = lugar
 	en.mundo.add_child(j)
-	j.modelo.scale = Vector3.ONE * 1.4
+	j.modelo.scale = Vector3.ONE * j.datos.get("tam", 1.4)
 	return j
 
 
 func enojado() -> bool:
-	return vida < vida_max / 2.0
+	return vida < vida_max / 2.0 or fase > 1
 
 
 func aturdir(segundos: float) -> void:
 	super(segundos * 0.4)
 
 
-## Vorr: se mueve de costado, tira ráfagas, abre un abanico y cada tanto pide refuerzos.
+func recibir_danio(cantidad: float) -> void:
+	if intocable or quieto:
+		juego.sonido.sonar(["impacto_1"], -18.0, 1.6)
+		return
+	super(cantidad * (1.5 if _cansado else 1.0))
+
+
 func _jefe(dt: float, dist: float, frente: Vector3) -> Vector3:
 	if quieto:
 		return Vector3.ZERO
+	if tipo == "vorr":
+		return _vorr(dt, dist, frente)
+	if not _arranco:
+		_arranco = true
+		call("_plan_" + tipo)
+	_reloj += dt
+	paso.emit()
+	match modo:
+		"orbita":
+			_t_lado -= dt
+			if _t_lado <= 0.0:
+				_t_lado = randf_range(0.8, 1.8)
+				_lado = [-1.0, 1.0].pick_random()
+			var rumbo := frente.cross(Vector3.UP) * _lado
+			if dist > datos.get("lejos", 15.0) or not _ve_al_jugador():
+				rumbo = frente
+			elif dist < datos.get("cerca", 6.0):
+				rumbo = rumbo - frente * 0.7
+			return _rodear(rumbo) * datos.velocidad * (1.25 if enojado() else 1.0)
+		"acerca":
+			return _rodear(frente) * datos.velocidad * (1.4 if enojado() else 1.15) if dist > 2.2 else Vector3.ZERO
+		"corre":
+			_choco = _choco or is_on_wall()
+			return _embestida * _vel_corre
+	return Vector3.ZERO
+
+
+# ============================================================================
+# Piezas de los ataques
+# ============================================================================
+func pausa(segundos: float) -> void:
+	var fin := _reloj + segundos
+	while _reloj < fin:
+		await paso
+
+
+## Cuánto tarda entre ataques: menos cuando está enojado.
+func ritmo() -> float:
+	return pow(0.8, fase - 1) * (0.8 if vida < vida_max / 2.0 else 1.0)
+
+
+func hacia_jugador() -> Vector3:
+	return ((juego.jugador.global_position - global_position) * Vector3(1, 0, 1)).normalized()
+
+
+func avisar(color: Color) -> void:
+	Efectos.estallar(juego.mundo, centro() + Vector3.UP * 0.5 - modelo.global_basis.z, color, 16, 3.5, 0.15, 0.5)
+
+
+func tirar(grados := 0.0, forma := "plasma", vel := 0.0) -> void:
+	var desde := centro()
+	desde.y = minf(desde.y, global_position.y + 2.2)
+	var rumbo := (juego.jugador.global_position + Vector3.UP - desde).normalized().rotated(Vector3.UP, deg_to_rad(grados))
+	modelo.retroceso = 1.0
+	Bala.crear(juego, desde + rumbo * (datos.radio + 0.4), rumbo * (vel if vel else datos.bala), datos.danio, false, forma)
+	juego.sonido.sonar(["fuego_1", "fuego_2"] if forma in ["fuego", "acido"] else ["rifle_4"], -12.0, 0.7)
+
+
+func rafaga(cuantos: int, cada: float, forma := "plasma", abre := 0.0) -> void:
+	for i in cuantos:
+		tirar(randf_range(-abre, abre), forma)
+		await pausa(cada)
+
+
+## Balas en abanico. Los del medio de `hueco` no salen: por ahí se pasa.
+func abanico(mitad: int, separa: float, forma := "plasma", hueco := 99, corre := 0.0) -> void:
+	for i in range(-mitad, mitad + 1):
+		if absi(i - hueco) > 1:
+			tirar(i * separa + corre, forma)
+
+
+## Marca la línea, corre derecho y se da contra lo que haya. Después queda cansado.
+func embestir(largo := 24.0, vel := 19.0, aviso := 0.8) -> void:
+	modo = "planta"
+	_embestida = hacia_jugador()
+	_estado = MARCA
+	_marcar_linea(largo)
+	_linea.scale.x = datos.radio * 1.2
+	juego.sonido.sonar(["zyrak"], -4.0, 0.7)
+	await pausa(aviso * ritmo())
+	_estado = CORRE
+	_choco = false
+	_vel_corre = vel
+	modo = "corre"
+	var fin := _reloj + largo / vel
+	while _reloj < fin and not _choco:
+		await paso
+	if _choco:
+		juego.jugador.sacudir(14.0)
+		juego.sonido.sonar(["explosion"], -10.0, 0.7)
+	modo = "planta"
+	_estado = BUSCA
+	if is_instance_valid(_linea):
+		_linea.queue_free()
+
+
+## Salta hasta donde está el jugador y al caer abre una onda.
+func saltar(radio := 3.6, danio_onda := 0.0) -> void:
+	modo = "planta"
+	var destino := juego.jugador.global_position
+	destino.y = global_position.y
+	var de := global_position
+	Peligro.circulo(juego, destino, radio, 1.0, datos.contacto)
+	juego.sonido.sonar(["especial"], -10.0, 0.6)
+	_estado = MARCA                                # en el aire no lastima por contacto
+	var t0 := _reloj
+	while _reloj - t0 < 1.0:
+		var k := _reloj - t0
+		global_position = de.lerp(destino, k) + Vector3.UP * sin(k * PI) * 7.0
+		velocity.y = 0.0
+		await paso
+	global_position = destino
+	_estado = BUSCA
+	juego.jugador.sacudir(20.0)
+	if danio_onda > 0.0:
+		Peligro.onda(juego, destino, 18.0, danio_onda)
+
+
+func cansarse(segundos: float) -> void:
+	modo = "planta"
+	_cansado = true
+	Efectos.estallar(juego.mundo, centro() + Vector3.UP * 1.5, Color("82f0ff"), 10, 2.0, 0.12, segundos)
+	await pausa(segundos)
+	_cansado = false
+	modo = "orbita"
+
+
+func llamar(tipos: Array, tope := 3) -> void:
+	if refuerzos.is_empty() or juego.quedan() > tope:
+		return
+	for que: String in tipos:
+		juego.lanzar(que, refuerzos.pick_random())
+
+
+## Meteoros: la mitad cae cerca del jugador.
+func lluvia(cuantos: int, cada: float, radio := 14.0) -> void:
+	for i in cuantos:
+		var medio := juego.jugador.global_position if i % 2 == 0 else centro_pelea
+		var abre := 3.0 if i % 2 == 0 else radio
+		var lugar := medio + Vector3(randf_range(-abre, abre), 0, randf_range(-abre, abre))
+		lugar.y = juego.jugador.global_position.y
+		Peligro.meteoro(juego, lugar, 2.6, 1.35, datos.danio * 1.3)
+		await pausa(cada)
+
+
+## Franjas paralelas en la dirección del jugador; entre una y otra queda lugar.
+func franjas(cuantas: int, ancho: float, separa: float, largo := 34.0, aviso := 1.1, color := Color("ff5a1f"), dura := 0.0) -> void:
+	var d := hacia_jugador()
+	var costado := d.cross(Vector3.UP)
+	var corre := randf_range(-0.5, 0.5) * separa
+	for i in cuantas:
+		var c := costado * ((i - (cuantas - 1) / 2.0) * separa + corre)
+		var de := global_position + c - d * 3.0
+		Peligro.franja(juego, de, de + d * largo, ancho, aviso, datos.danio * 1.3, dura, color)
+
+
+# ============================================================================
+# Planes
+# ============================================================================
+## Vorr: se mueve de costado, tira ráfagas, abre un abanico y cada tanto pide refuerzos.
+func _vorr(dt: float, dist: float, frente: Vector3) -> Vector3:
 	_t_plan -= dt
 	match _paso_plan:
 		0:                                      # camina buscando ángulo
@@ -48,9 +229,9 @@ func _jefe(dt: float, dist: float, frente: Vector3) -> Vector3:
 				_paso_plan = 2 if _turno % 3 == 0 else 1
 				_tiros = (5 if enojado() else 3) if _paso_plan == 1 else (2 if enojado() else 1)
 				_t_plan = 0.55
-				Efectos.estallar(juego.mundo, centro() + Vector3.UP * 0.5 - modelo.global_basis.z, Color("ff4a4a") if _paso_plan == 2 else Color("00f0f0"), 14, 3.0, 0.13, 0.5)
-				if _turno % 4 == 0 and juego.quedan() < 3:
-					_pedir_ayuda()
+				avisar(Color("ff4a4a") if _paso_plan == 2 else Color("00f0f0"))
+				if _turno % 4 == 0:
+					llamar(["raptor", "zyrak"] if enojado() else ["raptor"], 2)
 				return Vector3.ZERO
 			_t_lado -= dt
 			if _t_lado <= 0.0:
@@ -64,15 +245,14 @@ func _jefe(dt: float, dist: float, frente: Vector3) -> Vector3:
 			return _rodear(rumbo) * datos.velocidad * (1.3 if enojado() else 1.0)
 		1:                                      # ráfaga: seguí moviéndote
 			if _t_plan <= 0.0:
-				_tirar(0.0)
+				tirar()
 				_tiros -= 1
 				_t_plan = 0.2
 				if _tiros <= 0:
 					_descansar()
 		2:                                      # abanico: siempre deja huecos, o esquivalo
 			if _t_plan <= 0.0:
-				for i in range(-4, 5):
-					_tirar(i * 13.0 + (6.5 if _tiros == 1 else 0.0))
+				abanico(4, 13.0, "plasma", 99, 6.5 if _tiros == 1 else 0.0)
 				_tiros -= 1
 				_t_plan = 0.6
 				if _tiros <= 0:
@@ -85,17 +265,79 @@ func _descansar() -> void:
 	_t_plan = datos.cadencia * (0.7 if enojado() else 1.0)
 
 
-func _tirar(grados: float) -> void:
-	var desde := centro()
-	var rumbo := (juego.jugador.global_position + Vector3.UP - desde).normalized().rotated(Vector3.UP, deg_to_rad(grados))
-	modelo.retroceso = 1.0
-	Bala.crear(juego, desde + rumbo * 1.1, rumbo * datos.bala, datos.danio, false, "plasma")
-	juego.sonido.sonar(["rifle_4"], -12.0, 0.7)
+## Madre Crawler: escupe un muro de ácido con un solo hueco, aplasta y llama a sus crías.
+func _plan_madre() -> void:
+	while true:
+		_turno += 1
+		modo = "acerca"
+		await pausa(1.6 * ritmo())
+		modo = "planta"
+		avisar(Color("9cff3a"))
+		await pausa(0.7)
+		for i in 2 if enojado() else 1:
+			abanico(8, 7.5, "acido", randi_range(-4, 4))
+			await pausa(0.9)
+		if _turno % 2 == 0:
+			await saltar(4.4, datos.danio)
+			await cansarse(1.6)
+		if _turno % 3 == 0:
+			llamar(["crawler", "crawler"], 2)
+		if enojado() and _turno % 2:
+			for i in 5:                              # charcos de ácido
+				var p := juego.jugador.global_position + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6))
+				Peligro.circulo(juego, p, 2.0, 1.0, datos.danio, 3.5, Color("9cff3a"))
+				await pausa(0.25)
 
 
-func _pedir_ayuda() -> void:
-	if refuerzos.is_empty():
-		return
-	juego.lanzar("raptor", refuerzos.pick_random())
-	if enojado():
-		juego.lanzar("zyrak", refuerzos.pick_random())
+## Zyrak Alfa: embiste una y otra vez. Cuando se cansa es el momento de pegarle.
+func _plan_alfa() -> void:
+	while true:
+		_turno += 1
+		modo = "orbita"
+		await pausa(0.9 * ritmo())
+		for i in 3 if enojado() else 2:
+			await embestir(26.0, 24.0, 0.75)
+			await pausa(0.2)
+		await cansarse(2.2)
+		if _turno % 2 == 0:
+			modo = "planta"
+			avisar(Color("20c8ff"))
+			await pausa(0.5)
+			abanico(5, 14.0)
+			await pausa(0.5)
+			llamar(["zyrak", "zyrak"], 2)
+
+
+## Kratos: los ataques del 2D (bolas, filas, lluvia, embestida y erupción), más duros en cada fase.
+func _plan_kratos() -> void:
+	var ultimo := ""
+	while true:
+		modo = "orbita"
+		await pausa(1.1 * ritmo())
+		var cual: String = ["bolas", "filas", "lluvia", "embestida", "erupcion"].filter(func(a): return a != ultimo).pick_random()
+		ultimo = cual
+		modo = "planta"
+		avisar(Color("ff7a1e"))
+		await pausa(0.45)
+		match cual:
+			"bolas":
+				for i in 2 + fase:
+					abanico(1 + mini(fase, 2), 16.0, "fuego", 99, randf_range(-6, 6))
+					await pausa(0.55)
+			"filas":
+				for i in fase:
+					franjas(6, 2.6, 6.2, 40.0, 1.15, Color("ff5a1f"), 0.6)
+					await pausa(1.5)
+			"lluvia":
+				modo = "orbita"
+				await lluvia(6 + 3 * fase, 0.42 - 0.06 * fase)
+				await pausa(0.6)
+			"embestida":
+				for i in 1 + fase / 2:
+					await embestir(30.0, 22.0, 0.85)
+				await cansarse(1.7)
+			"erupcion":
+				for i in fase:
+					await saltar(3.8, datos.danio * 1.2)
+					await pausa(0.5)
+				await cansarse(1.2)

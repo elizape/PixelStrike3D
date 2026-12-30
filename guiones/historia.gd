@@ -9,6 +9,7 @@ extends Juego
 signal cuadro                          # cada paso de física, solo mientras se juega
 signal dialogo_cerrado
 signal plano_cerrado
+signal pidio_seguir                    # al capítulo que viene
 
 const RUTA := "user://historia.cfg"
 
@@ -30,6 +31,12 @@ var hechos := {}
 var lineas: Array = []                 # diálogo en curso
 var plano: Dictionary = {}             # cinemática en curso
 var _camara_cine := Camera3D.new()
+var aliados: Array = []                # los que acompañan
+var con_escala := 1                    # dificultad del capítulo, como el número de oleada
+var hay_chapas := false
+var _firmes: Array = []                # los últimos lugares firmes por donde pasó
+var _t_firme := 0.0
+var _region: NavigationRegion3D
 var _escena: Escena                    # el decorado que se está usando
 var _saltando := false
 var actores := {}                      # quién habla -> su nodo en el mapa, para enfocarlo
@@ -46,15 +53,50 @@ func _ready() -> void:
 	_camara_cine.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_camara_cine.fov = 55
 	add_child(_camara_cine)
+	escala = Ajustes.escala(con_escala)
 	super()
+	_hornear()
 	_contar.call_deferred()
 
 
 func _nueva_partida() -> void:
+	aliados.clear()
 	super()
 	jugador.queue_free()
 	mundo.remove_child(jugador)
 	poner_jugador(personaje, inicios[tramo][0], inicios[tramo][1])
+
+
+## Calcula por dónde se puede caminar, para que tropas y compañeros encuentren el camino.
+func _hornear() -> void:
+	var malla := NavigationMesh.new()
+	malla.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	malla.geometry_collision_mask = 1
+	malla.agent_radius = 0.5
+	malla.agent_height = 1.75
+	malla.cell_height = 0.125
+	malla.agent_max_climb = 0.25
+	NavigationServer3D.map_set_cell_height(get_world_3d().navigation_map, 0.125)
+	malla.agent_max_slope = 46.0
+	var fuente := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(malla, fuente, get_child(1))
+	NavigationServer3D.bake_from_source_geometry_data(malla, fuente)
+	_region = NavigationRegion3D.new()
+	_region.navigation_mesh = malla
+	add_child(_region)
+	get_child(1).listo()
+
+
+func camino(desde: Vector3, destino: Vector3) -> PackedVector3Array:
+	return NavigationServer3D.map_get_path(get_world_3d().navigation_map, desde, destino, true)
+
+
+func rumbo_a(desde: Vector3, destino: Vector3) -> Vector3:
+	for p in camino(desde, destino):
+		var d := (p - desde) * Vector3(1, 0, 1)
+		if d.length() > 0.5:
+			return d.normalized()
+	return super(desde, destino)
 
 
 func _contar() -> void:
@@ -97,21 +139,31 @@ func _guardar(cap: int, en_tramo: int) -> void:
 	archivo.load(RUTA)
 	archivo.set_value("historia", "capitulo", cap)
 	archivo.set_value("historia", "tramo", en_tramo)
+	archivo.set_value("historia", "maximo", maxi(cap, guardado().maximo))
 	archivo.save(RUTA)
 
 
 static func guardado() -> Dictionary:
 	var archivo := ConfigFile.new()
 	archivo.load(RUTA)
-	return {capitulo = archivo.get_value("historia", "capitulo", 1), tramo = archivo.get_value("historia", "tramo", 0)}
+	var cap: int = archivo.get_value("historia", "capitulo", 1)
+	var hay := cap <= Principal.CAPITULOS                 # si terminó el último, queda guardado para la versión que viene
+	return {maximo = archivo.get_value("historia", "maximo", cap), capitulo = cap if hay else Principal.CAPITULOS,
+		tramo = archivo.get_value("historia", "tramo", 0) if hay else 0}
 
 
 func _physics_process(dt: float) -> void:
 	if estado == JUGANDO:
 		reloj += dt
-		if jugador.global_position.y < fondo:
-			jugador.global_position = inicios[tramo][0]
-			jugador.recibir_danio(10.0, jugador.global_position)
+		_t_firme -= dt
+		if _t_firme <= 0.0 and jugador.is_on_floor() and jugador.esquivando <= 0.0:
+			_t_firme = 0.4
+			_firmes = [_firmes[1], _firmes[2], jugador.global_position] if _firmes else [jugador.global_position, jugador.global_position, jugador.global_position]
+		if jugador.global_position.y < fondo:                # se cayó: vuelve al último lugar firme
+			jugador.global_position = (_firmes[0] if _firmes else inicios[tramo][0]) + Vector3.UP * 0.1
+			jugador.velocity = Vector3.ZERO
+			jugador.reset_physics_interpolation()
+			jugador.recibir_danio(12.0, jugador.global_position)
 		cuadro.emit()
 
 
@@ -185,7 +237,107 @@ func apostar(tropas: Array) -> void:
 		e.dormido = true
 
 
-func pelear(quien: Jefe, presentacion: Array) -> void:
+## Suma un compañero al lado del jugador, si todavía no está.
+func acompanar(quien: String) -> Aliado:
+	for a: Aliado in aliados:
+		if a.clave == quien:
+			return a
+	var atras := Vector3.BACK.rotated(Vector3.UP, jugador.giro)
+	return Aliado.crear(self, quien, jugador.global_position + atras * 1.6 + atras.cross(Vector3.UP) * (1.5 if aliados.size() % 2 else -1.5))
+
+
+func despedir(quien: String) -> void:
+	for a: Aliado in aliados.duplicate():
+		if a.clave == quien:
+			aliados.erase(a)
+			actores.erase(quien)
+			a.queue_free()
+
+
+## Balizas que traen tropas hasta que se rompen. `cuales`: [[lugar, tipos]…]
+func balizas(cuales: Array) -> Array:
+	return cuales.map(func(b): return Blanco.crear(self, "baliza", b[0], b[1]))
+
+
+## Espera a que se rompan todos, marcando el más cercano.
+func romper(que: Array, texto := "") -> void:
+	while true:
+		var faltan := que.filter(func(b): return is_instance_valid(b) and b.vivo)
+		if faltan.is_empty():
+			break
+		if texto:
+			objetivo = texto if que.size() == 1 else "%s (%d/%d)" % [texto, que.size() - faltan.size(), que.size()]
+		faltan.sort_custom(func(a, b): return a.global_position.distance_to(jugador.global_position) < b.global_position.distance_to(jugador.global_position))
+		marca = faltan[0].global_position
+		await esperar(0.2)
+	marca = null
+
+
+## Pone varias cosas para usar y espera a que se usen todas, en cualquier orden.
+## `cuales`: [[lugar, qué dice, función]…]
+func usar_todos(cuales: Array, texto: String) -> void:
+	var puestos := cuales.map(func(c): return Interactivo.crear(mundo, c[0], c[1], c[2]))
+	while true:
+		var faltan := puestos.filter(func(i): return i.activo)
+		if faltan.is_empty():
+			break
+		objetivo = texto if cuales.size() == 1 else "%s (%d/%d)" % [texto, cuales.size() - faltan.size(), cuales.size()]
+		faltan.sort_custom(func(a, b): return a.global_position.distance_to(jugador.global_position) < b.global_position.distance_to(jugador.global_position))
+		marca = faltan[0].global_position
+		await esperar(0.2)
+	marca = null
+
+
+## Zyraks que cruzan corriendo por filas marcadas. `filas`: [[desde, hasta]…]; siempre queda una libre.
+func estampida(segundos: float, filas: Array, cada := 0.85) -> void:
+	var fin := reloj + segundos
+	while reloj < fin:
+		var libre := randi() % filas.size()
+		var orden := range(filas.size())
+		orden.shuffle()
+		for i: int in orden:
+			if i == libre or reloj > fin:
+				continue
+			var e := Enemigo.crear(self, "zyrak", filas[i][0], escala)
+			e.largar(filas[i][1])
+			await esperar(cada * 0.35)
+		await esperar(cada)
+	await esperar(1.5)
+
+
+## Meteoros alrededor del jugador, sin frenar el guion. Un techo los para.
+func bombardear(segundos: float, cada := 0.8, abre := 9.0) -> void:
+	var fin := reloj + segundos
+	while reloj < fin:
+		var adelante := jugador.velocity * 0.9 * float(randi() % 2)
+		var p := jugador.global_position + adelante + Vector3(randf_range(-abre, abre), 0, randf_range(-abre, abre)) * float(randi() % 3 != 0)
+		Peligro.meteoro(self, p)
+		await esperar(cada)
+
+
+func corazones(lugares: Array) -> void:
+	for c in lugares:
+		Objetos.Junta.crear(self, "corazon", c)
+
+
+func cristales_en(lugares: Array) -> void:
+	for c in lugares:
+		Objetos.Junta.crear(self, "cristal", c)
+
+
+func barriles(lugares: Array) -> void:
+	for b in lugares:
+		Objetos.Barril.crear(self, b)
+
+
+func limpiar_balas() -> void:
+	for n in mundo.get_children():
+		if n is Bala or n is Peligro:
+			n.queue_free()
+
+
+## `fases`: [[qué parte de la vida le queda, diálogo]…]. Entre una y otra no se le puede pegar.
+func pelear(quien: Jefe, presentacion: Array, fases := []) -> void:
 	jefe = quien
 	quien.quieto = true
 	await esperar(0.6)
@@ -194,13 +346,23 @@ func pelear(quien: Jefe, presentacion: Array) -> void:
 	await hablar(presentacion)
 	quien.quieto = false
 	sonido.poner_musica("musica_jefe")
+	for f: Array in fases:
+		await hasta(func(): return not is_instance_valid(jefe) or not jefe.vivo or jefe.vida <= jefe.vida_max * f[0])
+		if not is_instance_valid(jefe) or not jefe.vivo:
+			break
+		jefe.quieto = true
+		limpiar_balas()
+		mirarse(jefe)
+		await hablar(f[1])
+		jefe.fase += 1
+		jefe.quieto = false
+		jugador.vida = minf(jugador.vida_max, jugador.vida + 25.0)
+		Peligro.onda(self, jefe.global_position, 20.0, jefe.datos.danio)
 	await hasta(func(): return not is_instance_valid(jefe) or not jefe.vivo)
 	jefe = null
 	for e: Enemigo in enemigos():
 		e.recibir_danio(9999.0)
-	for n in mundo.get_children():
-		if n is Bala:
-			n.queue_free()
+	limpiar_balas()
 	sonido.poner_musica(musica)
 	await esperar(1.5)
 
@@ -345,6 +507,10 @@ func _process(dt: float) -> void:
 
 
 func _entrada(evento: InputEvent) -> bool:
+	if estado == VICTORIA and hud.t_estado > 0.8 and es_entrar(evento) and numero < Principal.CAPITULOS:
+		get_tree().paused = false
+		pidio_seguir.emit()
+		return true
 	if estado == DIALOGO:
 		if evento.is_action_pressed("pausa"):
 			if not plano.is_empty():

@@ -111,6 +111,7 @@ class Persiana extends StaticBody3D:
 		p.alto = alto_
 		p.position = base
 		p.rotation.y = giro
+		p.collision_layer = Bala.PUERTA
 		var forma := CollisionShape3D.new()
 		forma.shape = BoxShape3D.new()
 		forma.shape.size = Vector3(ancho, alto_, 0.4)

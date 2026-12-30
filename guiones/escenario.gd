@@ -2,22 +2,27 @@ class_name Escenario
 extends Node3D
 ## Piezas con las que se arman los mapas: bloques, paredes, texturas de píxeles, autos y horizonte.
 
+const EDIFICIOS := [Color("0d4650"), Color("123d4c"), Color("0f5058"), Color("1a3a48")]
+
+var entorno_mapa: Environment
+var sol: DirectionalLight3D
 var _edificios: Array[StandardMaterial3D] = []
 var nave: MeshInstance3D                # la nodriza, a lo lejos
 
 
-func _ambiente() -> void:
+## `d` cambia lo que haga falta: fondo, ambiente, energia, niebla, densidad, luz, fuerza, giro, edificios.
+func _ambiente(d := {}) -> void:
 	for i in 4:
-		_edificios.append(_material_edificio(i))
+		_edificios.append(_material_edificio(i, d.get("edificios", EDIFICIOS)))
 	var a := Environment.new()
 	a.background_mode = Environment.BG_COLOR
-	a.background_color = Color("04323a")
+	a.background_color = d.get("fondo", Color("04323a"))
 	a.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	a.ambient_light_color = Color("5fb4c0")
-	a.ambient_light_energy = 0.55
+	a.ambient_light_color = d.get("ambiente", Color("5fb4c0"))
+	a.ambient_light_energy = d.get("energia", 0.55)
 	a.fog_enabled = true
-	a.fog_light_color = Color("0b4a54")
-	a.fog_density = 0.013
+	a.fog_light_color = d.get("niebla", Color("0b4a54"))
+	a.fog_density = d.get("densidad", 0.013)
 	a.fog_sky_affect = 0.0
 	a.glow_enabled = true
 	a.glow_intensity = 0.55
@@ -26,13 +31,15 @@ func _ambiente() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = a
 	add_child(we)
+	entorno_mapa = a
 	var luna := DirectionalLight3D.new()
-	luna.rotation = Vector3(-1.12, 0.65, 0)
-	luna.light_color = Color("a8e4ee")
-	luna.light_energy = 0.95
+	luna.rotation = d.get("giro", Vector3(-1.12, 0.65, 0))
+	luna.light_color = d.get("luz", Color("a8e4ee"))
+	luna.light_energy = d.get("fuerza", 0.95)
 	luna.shadow_enabled = true
 	luna.directional_shadow_max_distance = 55.0
 	add_child(luna)
+	sol = luna
 
 
 # ============================================================================
@@ -93,10 +100,10 @@ func _material_pixel(base: Color, metros: float, ruido := 0.07) -> StandardMater
 
 
 ## Fachada de 16 x 16 ventanas; algunas quedaron con la luz prendida.
-func _material_edificio(semilla: int) -> StandardMaterial3D:
+func _material_edificio(semilla: int, colores: Array = EDIFICIOS) -> StandardMaterial3D:
 	var azar := RandomNumberGenerator.new()
 	azar.seed = 40 + semilla
-	var pared_ := [Color("0d4650"), Color("123d4c"), Color("0f5058"), Color("1a3a48")][semilla] as Color
+	var pared_ := colores[semilla] as Color
 	var img := Image.create(128, 128, false, Image.FORMAT_RGB8)
 	var luz := Image.create(128, 128, false, Image.FORMAT_RGB8)
 	for x in 128:
@@ -143,11 +150,11 @@ func _malla_auto(color: Color) -> ArrayMesh:
 
 ## Silueta de la ciudad, la luna y la nave nodriza de Kratos.
 ## Siluetas lejanas en anillo. `centro` y `radio` tienen que dejar adentro todo el mapa.
-func _horizonte(centro := Vector3.ZERO, radio := 115.0) -> void:
+func _horizonte(centro := Vector3.ZERO, radio := 115.0, tonos := [Color("0a4550"), Color("073a44")], con_nave := true, astro := Color("1a9a98")) -> void:
 	var azar := RandomNumberGenerator.new()
 	azar.seed = 21
 	for capa in 2:
-		var color := _color([Color("0a4550"), Color("073a44")][capa], true)
+		var color := _color(tonos[capa], true)
 		color.disable_fog = true
 		for i in 44:
 			var ang := i * TAU / 44 + azar.randf() * 0.06
@@ -161,9 +168,10 @@ func _horizonte(centro := Vector3.ZERO, radio := 115.0) -> void:
 		for y in range(-9, 10):
 			if x * x + y * y <= 84:
 				var crater := Vector2(x - 3, y - 2).length() < 2.6 or Vector2(x + 4, y + 3).length() < 2.0
-				luna.caja(Vector3i(x, y, 0), Vector3i(x, y, 0), Color("138080") if crater else Color("1a9a98"), true)
+				luna.caja(Vector3i(x, y, 0), Vector3i(x, y, 0), astro.darkened(0.15) if crater else astro, true)
 	_lejano(luna.malla(1.5), centro + Vector3(-70, 105, -radio - 50))
-	nave = _lejano(malla_nave(), centro + Vector3(75, 100, -radio - 35))
+	if con_nave:
+		nave = _lejano(malla_nave(), centro + Vector3(75, 100, -radio - 35))
 
 
 ## La nave nodriza: un disco alargado con torres arriba, luces rojas en el borde y el motor abajo.
@@ -310,3 +318,214 @@ func guirnalda(desde: Vector3, hasta: Vector3) -> Array[MeshInstance3D]:
 		var p := desde.lerp(hasta, k) + Vector3.DOWN * sin(k * PI) * 0.9
 		focos.append(_bloque(p, Vector3.ONE * 0.2, _color(Color("1a3036"))))
 	return focos
+
+
+## Se llama cuando ya se calcularon los caminos: acá se mueve lo que tapa un hueco más adelante.
+func listo() -> void:
+	pass
+
+
+## Cielo en franjas de colores, de abajo hacia arriba, como los fondos del 2D.
+func boveda(colores: Array, centro := Vector3.ZERO, radio := 420.0, alto := 420.0) -> void:
+	var img := Image.create(1, colores.size() * 4, false, Image.FORMAT_RGB8)
+	for i in colores.size() * 4:
+		var k := i / 4
+		var c: Color = colores[k]
+		var otro: Color = colores[mini(k + 1, colores.size() - 1)]
+		img.set_pixel(0, colores.size() * 4 - 1 - i, c.lerp(otro, (i % 4) / 4.0))
+	var m := _color(Color.WHITE, true)
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.cull_mode = BaseMaterial3D.CULL_FRONT
+	m.disable_fog = true
+	var c := MeshInstance3D.new()
+	c.mesh = CylinderMesh.new()
+	c.mesh.top_radius = radio
+	c.mesh.bottom_radius = radio
+	c.mesh.height = alto
+	c.mesh.cap_bottom = false
+	c.mesh.radial_segments = 32
+	c.material_override = m
+	c.position = centro + Vector3.UP * alto * 0.42
+	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(c)
+
+
+## Disco lejano: un sol, una luna o un planeta.
+func astro(lugar: Vector3, radio: int, color: Color, cubo := 3.0, manchas := 0.0) -> MeshInstance3D:
+	var v := Voxel.new()
+	for x in range(-radio, radio + 1):
+		for y in range(-radio, radio + 1):
+			if x * x + y * y <= radio * radio + radio * 0.6:
+				var c := color.darkened(manchas) if sin(x * 0.9 + y * 0.5) + cos(y * 0.8 - x * 0.3) > 1.0 else color
+				v.caja(Vector3i(x, y, 0), Vector3i(x, y, 0), c, true, 0.0)
+	return _lejano(v.malla(cubo), lugar)
+
+
+# ============================================================================
+# Zonas con otra luz: adentro de un túnel no se ve igual que en la calle
+# ============================================================================
+var _zonas: Array = []                 # [AABB, {ambiente, energia, niebla, densidad, sol}]
+var _base: Dictionary = {}
+
+
+func zona(caja_: AABB, d: Dictionary) -> void:
+	if _base.is_empty():
+		_base = {ambiente = entorno_mapa.ambient_light_color, energia = entorno_mapa.ambient_light_energy, niebla = entorno_mapa.fog_light_color,
+			densidad = entorno_mapa.fog_density, sol = sol.light_energy}
+	_zonas.append([caja_, d])
+
+
+func _process(dt: float) -> void:
+	if _zonas.is_empty() or not get_viewport().get_camera_3d():
+		return
+	var donde := get_viewport().get_camera_3d().global_position
+	var meta := _base.duplicate()
+	for z: Array in _zonas:
+		if z[0].has_point(donde):
+			meta.merge(z[1], true)
+	var k := 1.0 - exp(-4.0 * dt)
+	entorno_mapa.ambient_light_color = entorno_mapa.ambient_light_color.lerp(meta.ambiente, k)
+	entorno_mapa.ambient_light_energy = lerpf(entorno_mapa.ambient_light_energy, meta.energia, k)
+	entorno_mapa.fog_light_color = entorno_mapa.fog_light_color.lerp(meta.niebla, k)
+	entorno_mapa.fog_density = lerpf(entorno_mapa.fog_density, meta.densidad, k)
+	sol.light_energy = lerpf(sol.light_energy, meta.sol, k)
+
+
+# ============================================================================
+# Interiores y clima
+# ============================================================================
+## Habitación con piso, techo y paredes. `puertas`: [[lado, centro, ancho]…] con lado n, s, e, o;
+## el centro es la x (n y s) o la z (e y o).
+func cuarto(x0: float, x1: float, z0: float, z1: float, y: float, alto: float, suelo: Material, muro: Material, puertas := [], techo: Material = null, alto_puerta := 3.6) -> void:
+	piso(x0, x1, z0, z1, y, suelo)
+	if techo:
+		limite(x0, x1, y + alto, y + alto + 0.5, z0, z1)
+		var nx := ceili((x1 - x0) / 14.0)
+		var nz := ceili((z1 - z0) / 14.0)
+		for i in nx * nz:
+			var a0 := x0 + (x1 - x0) * (i % nx) / nx
+			var b0 := z0 + (z1 - z0) * (i / nx) / nz
+			caja(a0, a0 + (x1 - x0) / nx, y + alto, y + alto + 0.5, b0, b0 + (z1 - z0) / nz, techo, false)
+	for lado in ["n", "s", "e", "o"]:
+		var de := x0 if lado in ["n", "s"] else z0
+		var a := x1 if lado in ["n", "s"] else z1
+		var huecos := puertas.filter(func(p): return p[0] == lado)
+		huecos.sort_custom(func(p, q): return p[1] < q[1])
+		var desde := de
+		for h: Array in huecos:
+			_muro(lado, desde, h[1] - h[2] / 2.0, y - 0.5, y + alto, x0, x1, z0, z1, muro)
+			if alto > alto_puerta + 0.1:
+				_muro(lado, h[1] - h[2] / 2.0, h[1] + h[2] / 2.0, y + alto_puerta, y + alto, x0, x1, z0, z1, muro)
+			desde = h[1] + h[2] / 2.0
+		_muro(lado, desde, a, y - 0.5, y + alto, x0, x1, z0, z1, muro)
+
+
+func _muro(lado: String, de: float, a: float, y0: float, y1: float, x0: float, x1: float, z0: float, z1: float, muro: Material) -> void:
+	if a - de < 0.05:
+		return
+	var n := ceili((a - de) / 12.0)                       # en partes: cada malla admite pocas luces
+	for i in n:
+		var p := de + (a - de) * i / n
+		var q := de + (a - de) * (i + 1) / n
+		match lado:
+			"n": caja(p, q, y0, y1, z0, z0 + 0.5, muro)
+			"s": caja(p, q, y0, y1, z1 - 0.5, z1, muro)
+			"e": caja(x1 - 0.5, x1, y0, y1, p, q, muro)
+			"o": caja(x0, x0 + 0.5, y0, y1, p, q, muro)
+
+
+## Montón de bultos: escombros, raíces, piedras. Solo decoran, salvo que `solido` sea mayor que 0.
+func bultos(lugar: Vector3, abre: Vector3, cuantos: int, tam: float, material: Material, semilla := 1, solido := false) -> void:
+	var azar := RandomNumberGenerator.new()
+	azar.seed = semilla
+	for i in cuantos:
+		var p := lugar + Vector3(azar.randf_range(-abre.x, abre.x), azar.randf_range(0, abre.y), azar.randf_range(-abre.z, abre.z))
+		var b := _bloque(p, Vector3(azar.randf_range(0.6, 1.4), azar.randf_range(0.5, 1.2), azar.randf_range(0.6, 1.4)) * tam, material, false)
+		b.rotation = Vector3(azar.randf() * 0.7, azar.randf() * TAU, azar.randf() * 0.7)
+	if solido:
+		pared(lugar + Vector3.UP * (abre.y + tam) / 2.0, Vector3(abre.x * 2 + tam, abre.y + tam, abre.z * 2 + tam))
+
+
+func agua(x0: float, x1: float, z0: float, z1: float, y: float, color := Color(0.1, 0.35, 0.5, 0.55)) -> MeshInstance3D:
+	var codigo := Shader.new()
+	codigo.code = """shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_disabled;
+uniform vec4 tono : source_color;
+uniform float brillo = 0.0;
+varying vec3 lugar;
+void vertex() { lugar = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec2 p = floor(lugar.xz * 2.0) / 2.0;
+	float o = sin(p.x * 1.3 + TIME * 1.1) + sin(p.y * 1.7 - TIME * 0.9) + sin((p.x + p.y) * 0.8 + TIME * 0.6);
+	float cresta = step(1.7, o);
+	ALBEDO = tono.rgb * (0.85 + 0.12 * o) + vec3(0.25) * cresta * tono.a;
+	EMISSION = tono.rgb * brillo * (0.8 + 0.25 * o);
+	ROUGHNESS = 0.35;
+	ALPHA = tono.a + 0.12 * cresta;
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = codigo
+	m.set_shader_parameter("tono", color)
+	var a := MeshInstance3D.new()
+	a.mesh = PlaneMesh.new()
+	a.mesh.size = Vector2(x1 - x0, z1 - z0)
+	a.material_override = m
+	a.position = Vector3((x0 + x1) / 2, y, (z0 + z1) / 2)
+	a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(a)
+	return a
+
+
+## Lluvia, nieve o ceniza que sigue a la cámara. No cae abajo de un techo.
+func clima(color: Color, cuantas: int, tam: Vector3, caida: float, viento := Vector3.ZERO) -> void:
+	var c := Clima.new()
+	c.preparar(color, cuantas, tam, caida, viento)
+	add_child(c)
+
+
+## Relámpagos: se ilumina todo un instante y después suena.
+func relampagos(cada: float, color := Color("c8b8ff")) -> void:
+	var luz := DirectionalLight3D.new()
+	luz.rotation = Vector3(-0.9, -0.7, 0)
+	luz.light_color = color
+	luz.light_energy = 0.0
+	add_child(luz)
+	var tw := create_tween().set_loops()
+	tw.tween_interval(cada)
+	tw.tween_property(luz, "light_energy", 1.6, 0.04)
+	tw.tween_property(luz, "light_energy", 0.2, 0.1)
+	tw.tween_property(luz, "light_energy", 1.1, 0.05)
+	tw.tween_property(luz, "light_energy", 0.0, 0.5)
+
+
+class Clima extends CPUParticles3D:
+	var _t := 0.0
+
+	func preparar(color: Color, cuantas: int, tam: Vector3, caida: float, viento: Vector3) -> void:
+		mesh = BoxMesh.new()
+		mesh.size = tam
+		material_override = Efectos.luz(color)
+		amount = cuantas
+		lifetime = 20.0 / caida
+		preprocess = lifetime
+		direction = (Vector3.DOWN * caida + viento).normalized()
+		spread = 2.0
+		gravity = Vector3.ZERO
+		initial_velocity_min = caida * 0.9
+		initial_velocity_max = caida * 1.1
+		emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		emission_box_extents = Vector3(17, 2, 17)
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		visibility_aabb = AABB(Vector3(-30, -30, -30), Vector3(60, 60, 60))
+
+	func _physics_process(dt: float) -> void:
+		var cam := get_viewport().get_camera_3d()
+		if not cam:
+			return
+		global_position = cam.global_position + Vector3.UP * 11.0 - cam.global_basis.z * 8.0
+		_t -= dt
+		if _t <= 0.0:
+			_t = 0.25
+			var rayo := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + Vector3.UP * 30, 1)
+			visible = get_world_3d().direct_space_state.intersect_ray(rayo).is_empty()

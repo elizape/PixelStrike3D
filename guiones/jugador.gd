@@ -122,6 +122,7 @@ func _physics_process(dt: float) -> void:
 			modelo.rotation.y = lerp_angle(modelo.rotation.y, atan2(-hacia.x, -hacia.z), minf(1.0, dt * 12.0))
 	velocity = Vector3(plano.x, velocity.y - 25.0 * dt, plano.z)
 	move_and_slide()
+	Juego.subir_escalon(self, hacia)
 	modelo.inclinacion = lerpf(modelo.inclinacion, altura if m.apuntar or _combate > 0.0 else 0.0, minf(1.0, dt * 14.0))
 	modelo.animar(dt, Vector2(velocity.x, velocity.z).length(), datos.velocidad)
 	_apuntar_camara(m.apuntar, dt)

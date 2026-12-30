@@ -160,6 +160,16 @@ func enemigos() -> Array:
 	return get_tree().get_nodes_in_group("enemigos").filter(func(e): return e.vivo and not e.is_queued_for_deletion())
 
 
+## Cosas a las que se les puede tirar: balizas, celdas, huevos.
+func blancos() -> Array:
+	return get_tree().get_nodes_in_group("blancos").filter(func(b): return b.vivo and not b.is_queued_for_deletion())
+
+
+## Hacia dónde caminar para llegar a un lugar. La historia lo calcula con el mapa de caminos.
+func rumbo_a(desde: Vector3, destino: Vector3) -> Vector3:
+	return ((destino - desde) * Vector3(1, 0, 1)).normalized()
+
+
 func quedan() -> int:
 	return en_portal + enemigos().size()
 
@@ -209,6 +219,9 @@ func explotar(lugar: Vector3, radio: float, danio: float, al_jugador: float) -> 
 	for e: Enemigo in enemigos():
 		if e.centro().distance_to(lugar) < radio:
 			e.recibir_danio(danio)
+	for b: Node3D in blancos():
+		if b.centro().distance_to(lugar) < radio:
+			b.recibir_danio(danio)
 	if jugador.global_position.distance_to(lugar) < radio:
 		jugador.recibir_danio(al_jugador, lugar)
 		jugador.sacudir(18.0)
@@ -231,3 +244,19 @@ func golpe_recibido(desde: Vector3) -> void:
 	racha = 0
 	hud.golpe(desde)
 	sumar_xp(-Ajustes.XP_DISPARO_RECIBIDO, "")
+
+
+## Sube solo los desniveles bajos (cordones, bordes de rampas). Se llama después de move_and_slide.
+static func subir_escalon(cuerpo: CharacterBody3D, rumbo: Vector3) -> void:
+	if rumbo.length() < 0.5 or not cuerpo.is_on_wall() or not cuerpo.is_on_floor():
+		return
+	var d := (rumbo * Vector3(1, 0, 1)).normalized()
+	var adelante := cuerpo.global_position + d * 0.75
+	var rayo := PhysicsRayQueryParameters3D.create(adelante + Vector3.UP * 0.6, adelante + Vector3.DOWN * 0.1, Bala.MUNDO)
+	var choque := cuerpo.get_world_3d().direct_space_state.intersect_ray(rayo)
+	if choque.is_empty() or choque.normal.y < 0.6:
+		return
+	var alto: float = choque.position.y - cuerpo.global_position.y
+	if alto < 0.03 or cuerpo.test_move(cuerpo.global_transform.translated(Vector3.UP * (alto + 0.08)), d * 0.3):
+		return
+	cuerpo.global_position += Vector3.UP * (alto + 0.05) + d * 0.15
