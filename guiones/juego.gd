@@ -165,9 +165,9 @@ func blancos() -> Array:
 	return get_tree().get_nodes_in_group("blancos").filter(func(b): return b.vivo and not b.is_queued_for_deletion())
 
 
-## Hacia dónde caminar para llegar a un lugar. La historia lo calcula con el mapa de caminos.
-func rumbo_a(desde: Vector3, destino: Vector3) -> Vector3:
-	return ((destino - desde) * Vector3(1, 0, 1)).normalized()
+## Hacia dónde caminar para llegar a un lugar. Solo la historia tiene mapa de caminos: en el arcade da cero.
+func rumbo_a(_desde: Vector3, _destino: Vector3) -> Vector3:
+	return Vector3.ZERO
 
 
 func quedan() -> int:

@@ -57,9 +57,9 @@ func _ready() -> void:
 	_brazo.add_child(camara)
 	camara.fov = Ajustes.CAMPO_VISUAL
 	camara.current = true
-	var relleno := DirectionalLight3D.new()      # para que los colores de las tropas no se pierdan en la noche
+	var relleno := DirectionalLight3D.new()      # para que los colores de los personajes no se pierdan
 	relleno.light_cull_mask = Modelo.CAPA
-	relleno.light_energy = 0.75
+	relleno.light_energy = 0.7
 	relleno.light_color = Color("ffe9dc")
 	relleno.rotation.x = -0.35
 	camara.add_child(relleno)

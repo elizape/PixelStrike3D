@@ -36,6 +36,8 @@ var con_escala := 1                    # dificultad del capítulo, como el núme
 var hay_chapas := false
 var _firmes: Array = []                # los últimos lugares firmes por donde pasó
 var _t_firme := 0.0
+var _t_quema := 0.0
+var empezo := 0                         # tramo por el que se entró
 var _region: NavigationRegion3D
 var _escena: Escena                    # el decorado que se está usando
 var _saltando := false
@@ -96,10 +98,11 @@ func rumbo_a(desde: Vector3, destino: Vector3) -> Vector3:
 		var d := (p - desde) * Vector3(1, 0, 1)
 		if d.length() > 0.5:
 			return d.normalized()
-	return super(desde, destino)
+	return ((destino - desde) * Vector3(1, 0, 1)).normalized()
 
 
 func _contar() -> void:
+	empezo = tramo
 	if tramo == 0 and con_intro:
 		await _intro()
 	for i in range(tramo, tramos.size()):
@@ -155,6 +158,11 @@ static func guardado() -> Dictionary:
 func _physics_process(dt: float) -> void:
 	if estado == JUGANDO:
 		reloj += dt
+		_t_quema -= dt
+		if _t_quema <= 0.0 and get_child(1).calientes.any(func(c): return c.has_point(jugador.global_position + Vector3.UP * 0.05)):
+			_t_quema = 0.6
+			jugador.recibir_danio(9.0, jugador.global_position + Vector3.FORWARD)
+			Efectos.estallar(mundo, jugador.global_position, Color("ff8a2a"), 10, 4.0, 0.15)
 		_t_firme -= dt
 		if _t_firme <= 0.0 and jugador.is_on_floor() and jugador.esquivando <= 0.0:
 			_t_firme = 0.4

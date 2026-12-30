@@ -3,9 +3,8 @@ extends Node3D
 ## Personaje vóxel armado con piezas articuladas. Mira hacia -Z y tiene los pies en y = 0.
 ## Los colores salen de los sprites del juego 2D.
 
-const HUMANOS := ["byte", "jade", "bellum", "ferox"]      # los que maneja el jugador, y la gente
 const CIVILES := ["civil_1", "civil_2", "civil_3"]
-const CAPA := 2                          # la luz que solo alumbra a las tropas (ver jugador.gd)
+const CAPA := 2                          # la luz que solo alumbra a los personajes (ver jugador.gd)
 const CUBO := 0.055                      # metros por cubito
 
 ## Posturas para las cinemáticas: hacia dónde va cada pieza, cuánto baja el cuerpo y cuánto se acuesta.
@@ -91,7 +90,7 @@ func _pieza(nombre: String, padre: Node3D, lugar: Vector3, malla := "") -> void:
 	var m := MeshInstance3D.new()
 	m.mesh = _mallas[tipo][malla if malla else nombre]
 	m.position = lugar * CUBO
-	m.layers = 1 if tipo in HUMANOS else 1 | CAPA      # las tropas reciben además la luz de relleno
+	m.layers = 1 | CAPA                      # todos reciben además la luz de relleno
 	padre.add_child(m)
 	piezas[nombre] = m
 

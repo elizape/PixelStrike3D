@@ -27,7 +27,7 @@ static func filas(alto: float) -> Array:
 
 
 func _ready() -> void:
-	_ambiente({fondo = Color("ff9a5a"), ambiente = Color("e8a08a"), energia = 0.62, niebla = Color("d8705a"), densidad = 0.0035, luz = Color("ffc48a"), fuerza = 1.25,
+	_ambiente({fondo = Color("ff9a5a"), ambiente = Color("d8b0b8"), energia = 0.62, niebla = Color("d8705a"), densidad = 0.0035, luz = Color("ffdcb8"), fuerza = 1.1,
 		giro = Vector3(-0.42, 2.5, 0), edificios = [Color("4a2f4e"), Color("5a3448"), Color("3e2c50"), Color("50323e")]})
 	boveda([Color("ffd98a"), Color("ffb060"), Color("ff8a5a"), Color("e8606a"), Color("a84a78"), Color("6a3a7a"), Color("3a2a62"), Color("241c4c"), Color("1a1640")], Vector3(0, 0, -70))
 	astro(Vector3(-190, 34, -330), 15, Color("fff0b0"), 3.0)

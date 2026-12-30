@@ -2,7 +2,7 @@
 
 Pixel Strike en tercera persona, hecho en Godot 4.8 con GDScript. Tiene dos modos:
 
-- **Historia:** el capítulo 1 completo, de la autopista cortada a la plaza donde espera el General Vorr. El progreso se guarda en cada punto de control. Los capítulos 2 a 8 y la Parte 3 están en camino.
+- **Historia:** la Parte 1 completa (capítulos 1 a 4). El progreso se guarda en cada punto de control y se puede elegir cualquier capítulo ya alcanzado. Las Partes 2 y 3 están en camino.
 - **Arcade:** oleadas sin fin en un cruce de Nova Baires, con Byte, Jade, Bellum o Ferox.
 
 ![El mercado de Nova Baires, en el capítulo 1](docs/captura.png)
@@ -115,6 +115,7 @@ godot --headless --path . --export-release Linux exportar/PixelStrike3D.x86_64
 | `guiones/arcade.gd` | Las oleadas |
 | `guiones/historia.gd` | Lo que usa cada capítulo: diálogos, cinemáticas, objetivos y puntos de control |
 | `guiones/escena.gd` | Decorados de las cinemáticas: actores, posturas, tomas de cámara, explosiones |
+| `guiones/aliado.gd`, `blanco.gd`, `peligro.gd` | Compañeros, cosas que se rompen (balizas, huevos, celdas) y zonas que avisan antes de lastimar (meteoros, franjas, ondas) |
 | `guiones/interactivo.gd`, `objetos.gd` | Lo que se usa con E, barriles, corazones, cristales, chapas y persianas |
 | `guiones/capitulos/` | Por capítulo: el guion, el mapa y las escenas |
 | `guiones/hud*.gd`, `efectos.gd`, `sonido.gd` | Interfaz, partículas y audio |

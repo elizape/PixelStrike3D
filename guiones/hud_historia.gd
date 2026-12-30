@@ -86,7 +86,9 @@ func _del_modo(medio: Vector2) -> void:
 	if h.jefe and is_instance_valid(h.jefe):
 		_barra_jefe(h.jefe, medio)
 	if _radio:
-		var r := Rect2(medio.x - 520, size.y - 74, 1040, 58)
+		var largo := _fuente.get_string_size(_radio[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + _fuente.get_string_size(Retratos.nombre(_radio[0]) + ":  ", HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		var medida := clampf(largo + 40.0, 500.0, 1500.0)          # la caja se ajusta al texto
+		var r := Rect2(medio.x - medida / 2.0, size.y - 74, medida, 58)
 		draw_rect(r, FONDO)
 		_texto(Retratos.nombre(_radio[0]) + ":", 20, Retratos.color(_radio[0]), Vector2(r.position.x + 18, r.position.y + 36), HORIZONTAL_ALIGNMENT_LEFT)
 		var ancho := _fuente.get_string_size(Retratos.nombre(_radio[0]) + ":  ", HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x

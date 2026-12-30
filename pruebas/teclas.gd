@@ -102,8 +102,15 @@ func _probar() -> void:
 	await tecla(KEY_M)
 	await tecla(KEY_T)
 	await tecla(KEY_ENTER)
-	revisar(p.menu.opciones()[0] == "CONTINUAR", "el menú ofrece continuar")
+	revisar(p.menu.opciones()[0].begins_with("CONTINUAR"), "el menú ofrece continuar")
 	await foto("continuar")
 	await tecla(KEY_ENTER)
 	await esperar(5)
 	revisar(p.modo is Capitulo1 and p.modo.tramo == 1, "continuar sigue desde el punto de control")
+	p.jugar_historia(2, 3, false)
+	await esperar(10)
+	p.modo.estado = Juego.VICTORIA
+	p.modo.hud.t_estado = 1.0
+	await tecla(KEY_ENTER)
+	await esperar(10)
+	revisar(p.modo is Historia and p.modo.numero == 3 and p.modo.estado == Juego.CINE, "al ganar, Enter sigue con el capítulo que viene")

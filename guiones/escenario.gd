@@ -6,6 +6,7 @@ const EDIFICIOS := [Color("0d4650"), Color("123d4c"), Color("0f5058"), Color("1a
 
 var entorno_mapa: Environment
 var sol: DirectionalLight3D
+var calientes: Array[AABB] = []        # donde se quema el que pisa
 var _edificios: Array[StandardMaterial3D] = []
 var nave: MeshInstance3D                # la nodriza, a lo lejos
 
@@ -474,6 +475,14 @@ void fragment() {
 	a.position = Vector3((x0 + x1) / 2, y, (z0 + z1) / 2)
 	a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(a)
+	return a
+
+
+## Lava o ácido que quema al pisarlo (lo revisa historia.gd).
+func lava(x0: float, x1: float, z0: float, z1: float, y: float, color := Color(1.0, 0.36, 0.08, 1.0)) -> MeshInstance3D:
+	var a := agua(x0, x1, z0, z1, y, color)
+	a.material_override.set_shader_parameter("brillo", 0.9)
+	calientes.append(AABB(Vector3(x0, y - 3.0, z0), Vector3(x1 - x0, 3.3, z1 - z0)))
 	return a
 
 
