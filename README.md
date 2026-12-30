@@ -114,8 +114,9 @@ godot --headless --path . --export-release Linux exportar/PixelStrike3D.x86_64
 | `guiones/juego.gd` | Lo común a los dos modos: pausa, derrota, tropas y XP |
 | `guiones/arcade.gd` | Las oleadas |
 | `guiones/historia.gd` | Lo que usa cada capítulo: diálogos, cinemáticas, objetivos y puntos de control |
+| `guiones/escena.gd` | Decorados de las cinemáticas: actores, posturas, tomas de cámara, explosiones |
 | `guiones/interactivo.gd`, `objetos.gd` | Lo que se usa con E, barriles, corazones, cristales, chapas y persianas |
-| `guiones/capitulos/` | Un guion y un mapa por capítulo |
+| `guiones/capitulos/` | Por capítulo: el guion, el mapa y las escenas |
 | `guiones/hud*.gd`, `efectos.gd`, `sonido.gd` | Interfaz, partículas y audio |
 
 ## Pruebas
@@ -126,4 +127,4 @@ godot --headless --path . --fixed-fps 60 -s pruebas/capitulo1.gd           # un 
 godot --headless --path . --fixed-fps 60 -s pruebas/teclas.gd              # teclas y clics: menús, los dos modos y reintentar
 ```
 
-`pruebas/vitrina.gd` y `pruebas/retratos.gd` sacan fotos de los personajes; esas necesitan ventana.
+`pruebas/vitrina.gd`, `pruebas/retratos.gd` y `pruebas/cine.gd` sacan fotos de los personajes y de la introducción; esas necesitan ventana.

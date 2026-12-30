@@ -73,6 +73,7 @@ func _mercado() -> void:
 	vecina.position = Vector3(-30, 0, -7)
 	vecina.rotation.y = -PI / 2
 	mundo.add_child(vecina)
+	actores["vecina"] = vecina
 	radio("central", "La salida es por el subte, pero no hay luz. Prendé los dos tableros.")
 	var t1 := Interactivo.crear(mundo, Mapa1.TABLERO_1, "prender el tablero", func(): _prender("bajo la autopista"))
 	var t2 := Interactivo.crear(mundo, Mapa1.TABLERO_2, "prender el tablero", func(): _prender("en la terraza"))
@@ -120,6 +121,7 @@ func _charlar_vecina() -> void:
 		await hablar([["vecina", "¡Andá, andá! Yo cierro."]])
 		return
 	hechos["charla"] = true
+	mirarse(actores.vecina)
 	await hablar([
 		["vecina", "¿Sos de verdad? Pensé que ya no quedaba nadie de uniforme."],
 		["byte", "Quedo yo. ¿Está herida?"],
@@ -174,30 +176,72 @@ func _vorr() -> void:
 		["vorr", "Es el que ya ganó. Ustedes son la limpieza final."],
 		["byte", "Entonces empecemos por la basura más grande."]])
 	objetivo = ""
+	await hablar([["central", "¡Vorr cayó! Buen trabajo, soldado."]])
+	var kratos := Modelo.new("kratos")                    # se aparece como una proyección, enorme
+	kratos.scale = Vector3.ONE * 5.0
+	var hacia := (Vector3(-34, 0, -112) - jugador.global_position) * Vector3(1, 0, 1)
+	kratos.position = jugador.global_position * Vector3(1, 0, 1) + hacia.normalized() * 13.0
+	mundo.add_child(kratos)
+	kratos.poner_postura("firme")
+	kratos.holograma(Color("6affff"))
+	sonido.sonar(["especial"], -6.0, 0.6)
+	actores["kratos"] = kratos
+	mirarse(kratos)
 	await hablar([
-		["central", "¡Vorr cayó! Buen trabajo, soldado."],
 		["kratos", "Interesante. Mi general, vencido por un solo humano."],
 		["byte", "¿Quién habla? ¡Esta frecuencia es militar!"],
 		["kratos", "Todas las frecuencias son mías. Seguí caminando, humano. Quiero ver hasta dónde llegás."]])
+	actores.erase("kratos")
+	kratos.queue_free()
 
 
 # ============================================================================
 # Cinemáticas
 # ============================================================================
 func _intro() -> void:
-	await mostrar({texto = "Año 2187. La humanidad había dejado de preguntarse si estaba sola en el universo.", segundos = 4.0})
-	await mostrar({texto = "Fue un error. Alguien venía contando nuestros mundos desde hacía mucho tiempo.", segundos = 4.0})
-	await mostrar({camara = [Vector3(10, 34, 105), Vector3(60, 80, -110), Vector3(-6, 26, 100), Vector3(70, 90, -140)], sonido = "especial", segundos = 7.0,
+	await _planos()
+	mapa.nave.visible = true
+	terminar_cine()
+
+
+func _planos() -> void:
+	var espacio := await cambiar_escena(Escenas1.Espacio.new())
+	await mostrar({escena = espacio, camara = [Vector3(-14, 3, 2), Vector3(4, 0, -70), Vector3(-4, 1, -14), Vector3(0, 0, -70)], segundos = 6.0,
+		texto = "Año 2187. La humanidad había dejado de preguntarse si estaba sola en el universo."})
+	espacio.llega_la_flota()
+	await mostrar({escena = espacio, camara = [Vector3(2, 1, 40), Vector3(0, 6, 0), Vector3(-3, 0, 34), Vector3(0, 2, -70)], segundos = 6.5, sonido = "especial",
+		texto = "Fue un error. Alguien venía contando nuestros mundos desde hacía mucho tiempo."})
+	if _saltando:
+		return
+	mapa.nave.visible = false
+	var invasion := await cambiar_escena(Escenas1.Invasion.new())
+	await mostrar({escena = invasion, segundos = 7.5, sonido = "oleada",
+		cortes = [[0.0, Vector3(1.5, 7.6, 66), Vector3(-6, 60, -70), Vector3(1.5, 9, 60), Vector3(-10, 52, -75)],
+			[4.4, Vector3(48, 44, 40), Vector3(-10, 50, -75), Vector3(40, 40, 28), Vector3(-10, 44, -75)]],
 		texto = "La nave nodriza apareció sobre Nova Baires a las tres de la mañana. No hubo mensaje, ni advertencia."})
-	await mostrar({imagen = "fondo_tormenta", segundos = 6.0,
+	invasion.atacar()
+	await mostrar({escena = invasion, segundos = 11.0,
+		cortes = [[0.0, Vector3(34, 36, 52), Vector3(-6, 24, -40), Vector3(20, 32, 44), Vector3(-6, 26, -40)],
+			[2.3, Vector3(2, 27, -6), Vector3(18, 30, -30), Vector3(4, 25, -8), Vector3(14, 26, -30)],
+			[5.0, Vector3(-39.0, 2.3, -99.0), Vector3(-43, 1.1, -112), Vector3(-41.2, 1.2, -99.6), Vector3(-42, 0.9, -110)]],
 		texto = "En seis horas cayeron las defensas. En doce, las comunicaciones. En un día, los ejércitos."})
-	await mostrar({imagen = "fondo_infierno", dialogo = [
+	if _saltando:
+		return
+	mapa.nave.visible = true
+	var trono := await cambiar_escena(Escenas1.Trono.new())
+	await mostrar({escena = trono, camara = [Vector3(0.5, 1.6, 24), Vector3(0, 4, -8), Vector3(0.3, 2.6, 13), Vector3(0, 3.8, -8)], segundos = 4.0})
+	await mostrar({escena = trono, sigue = true, dialogo = [
 		["kratos", "Otro mundo que se arrodilla antes del desayuno."],
 		["vorr", "Mi señor, queda una ciudad con pulso. Un escuadrón humano: los llaman Pixel Strike."],
 		["kratos", "Mandá a los Raptors, a los Crawlers y a mis bestias. Que no quede ni uno."],
 		["vorr", "¿Y si alguno sobrevive?"],
 		["kratos", "Entonces, por fin, voy a tener con qué entretenerme."]]})
-	await mostrar({camara = [Vector3(-26, 22, -20), Vector3(0, 0, 0), Vector3(-6, 9.5, 68), Vector3(0, 7, 77)], segundos = 8.0,
+	if _saltando:
+		return
+	var despertar := await cambiar_escena(Escenas1.Despertar.new())
+	await mostrar({escena = despertar, segundos = 8.0,
+		cortes = [[0.0, Vector3(2.6, 6.5, 73.4), Vector3(0, 6.3, 77), Vector3(1.6, 6.7, 73.2), Vector3(0, 6.6, 77)],
+			[3.4, Vector3(-3.4, 6.7, 73.6), Vector3(0, 7.0, 77), Vector3(-2.6, 7.2, 73.8), Vector3(0, 7.5, 77)]],
 		texto = "Del escuadrón Pixel Strike quedó un solo soldado en pie. Su nombre clave: Byte Hunter."})
-	await mostrar({titulo = "CAPÍTULO 1", subtitulo = "Primer contacto", sonido = "oleada", segundos = 3.5})
-	terminar_cine()
+	await mostrar({escena = despertar, camara = [Vector3(1.2, 8.0, 80.5), Vector3(0, 9, 40), Vector3(0.75, 12, 86), Vector3(0, 17, 30)], titulo = "CAPÍTULO 1",
+		subtitulo = "Primer contacto", sonido = "oleada", segundos = 4.5})

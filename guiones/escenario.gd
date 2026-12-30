@@ -3,6 +3,7 @@ extends Node3D
 ## Piezas con las que se arman los mapas: bloques, paredes, texturas de píxeles, autos y horizonte.
 
 var _edificios: Array[StandardMaterial3D] = []
+var nave: MeshInstance3D                # la nodriza, a lo lejos
 
 
 func _ambiente() -> void:
@@ -162,18 +163,29 @@ func _horizonte(centro := Vector3.ZERO, radio := 115.0) -> void:
 				var crater := Vector2(x - 3, y - 2).length() < 2.6 or Vector2(x + 4, y + 3).length() < 2.0
 				luna.caja(Vector3i(x, y, 0), Vector3i(x, y, 0), Color("138080") if crater else Color("1a9a98"), true)
 	_lejano(luna.malla(1.5), centro + Vector3(-70, 105, -radio - 50))
-	var nave := Voxel.new()
+	nave = _lejano(malla_nave(), centro + Vector3(75, 100, -radio - 35))
+
+
+## La nave nodriza: un disco alargado con torres arriba, luces rojas en el borde y el motor abajo.
+static func malla_nave() -> ArrayMesh:
+	var n := Voxel.new()
 	for x in range(-26, 27):
 		for z in range(-9, 10):
 			var r := Vector2(x / 26.0, z / 9.0).length()
-			if r <= 1.0:
-				nave.caja(Vector3i(x, 0, z), Vector3i(x, int((1.0 - r) * 7), z), Color("062a33"), true)
-				if r > 0.86 and x % 4 == 0:
-					nave.caja(Vector3i(x, 0, z), Vector3i(x, 0, z), Color("ff5a36"), true)
-	_lejano(nave.malla(2.0), centro + Vector3(75, 100, -radio - 35))
+			if r > 1.0:
+				continue
+			var alto := int((1.0 - r) * 7)
+			n.caja(Vector3i(x, -int((1.0 - r) * 3), z), Vector3i(x, alto, z), Color("0a3a46") if (x + z) % 5 else Color("0d4a56"), true)
+			if r > 0.86 and x % 4 == 0:
+				n.caja(Vector3i(x, 0, z), Vector3i(x, 0, z), Color("ff5a36"), true)
+			elif r < 0.7 and (x * 7 + z * 3) % 11 == 0:
+				n.caja(Vector3i(x, alto, z), Vector3i(x, alto + 1 + absi(x * z) % 3, z), Color("082e38"), true)
+			if r < 0.3:
+				n.caja(Vector3i(x, -4, z), Vector3i(x, -3, z), Color("6affff") if r < 0.18 else Color("28c8d0"), true)
+	return n.malla(2.0)
 
 
-func _lejano(malla: ArrayMesh, lugar: Vector3) -> void:
+func _lejano(malla: ArrayMesh, lugar: Vector3) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = malla
 	m.position = lugar
@@ -186,6 +198,7 @@ func _lejano(malla: ArrayMesh, lugar: Vector3) -> void:
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 	m.look_at(Vector3(0, lugar.y * 0.6, 0), Vector3.UP, true)
+	return m
 
 
 # ============================================================================

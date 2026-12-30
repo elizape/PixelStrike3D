@@ -52,6 +52,9 @@ func _draw() -> void:
 		_dibujar_plano(h.plano)
 	elif h.estado != Juego.DIALOGO:
 		super()
+	if h.estado == Juego.DIALOGO and h.plano.is_empty():
+		draw_rect(Rect2(0, 0, size.x, 70), Color.BLACK)
+		draw_rect(Rect2(0, size.y - 70, size.x, 70), Color.BLACK)
 	if h.estado == Juego.DIALOGO and not h.lineas.is_empty():
 		_dibujar_dialogo(h.lineas[0])
 
@@ -156,17 +159,6 @@ func _parrafo(visto: String, entero: String, tam: int, donde: Vector2, ancho: fl
 
 func _dibujar_plano(p: Dictionary) -> void:
 	var medio := size / 2.0
-	if p.has("imagen"):
-		var k := 1.06 + t_plano * 0.006
-		var img: Texture2D = Retratos.imagen(p.imagen)
-		var tam := img.get_size() * maxf(size.x / img.get_width(), size.y / img.get_height()) * k
-		draw_texture_rect(img, Rect2(medio - tam / 2.0, tam), false)
-	elif not p.has("camara"):
-		draw_rect(Rect2(Vector2.ZERO, size), Color("02090d"))
-		for i in 90:
-			var h := hash(i * 7919)
-			var s := Vector2(h % int(size.x), (h / 7) % int(size.y))
-			draw_rect(Rect2(s, Vector2.ONE * (2 + h % 3)), Color(0.7, 0.95, 1.0, 0.25 + 0.5 * absf(sin(_t * 0.8 + i))))
 	var barra := 92.0
 	draw_rect(Rect2(0, 0, size.x, barra), Color.BLACK)
 	draw_rect(Rect2(0, size.y - barra * 1.6, size.x, barra * 1.6), Color.BLACK)
@@ -177,4 +169,4 @@ func _dibujar_plano(p: Dictionary) -> void:
 	if p.has("texto"):
 		_parrafo(p.texto.left(int(t_plano * 40.0)), p.texto, 24, Vector2(medio.x, size.y - 92), 1300, true)
 	_texto("Enter: seguir     Esc: saltar", 16, GRIS, Vector2(size.x - 30, 54), HORIZONTAL_ALIGNMENT_RIGHT)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, maxf(0.0, 0.6 - t_plano) / 0.6))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, (maxf(0.0, 0.6 - t_plano) / 0.6) if not p.get("sigue", false) else 0.0))

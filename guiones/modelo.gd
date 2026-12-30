@@ -8,6 +8,17 @@ const CIVILES := ["civil_1", "civil_2", "civil_3"]
 const CAPA := 2                          # la luz que solo alumbra a las tropas (ver jugador.gd)
 const CUBO := 0.055                      # metros por cubito
 
+## Posturas para las cinemáticas: hacia dónde va cada pieza, cuánto baja el cuerpo y cuánto se acuesta.
+const POSTURAS := {
+	firme = {brazo_d = Vector3(0.05, 0, 0.12), brazo_i = Vector3(0.05, 0, -0.12), baja = 0.0, acuesta = 0.0},
+	sentado = {brazo_d = Vector3(0.75, -0.1, 0.15), brazo_i = Vector3(0.75, 0.1, -0.15), pierna_d = Vector3(1.25, -0.22, 0), pierna_i = Vector3(1.25, 0.22, 0),
+		cabeza = Vector3(-0.12, 0, 0), baja = 0.0, acuesta = 0.0},
+	rodilla = {brazo_d = Vector3(0.5, 0.3, 0), brazo_i = Vector3(0.15, 0, -0.15), pierna_d = Vector3(0.95, 0, 0), pierna_i = Vector3(-1.2, 0, 0),
+		cabeza = Vector3(-0.15, 0, 0), baja = 0.3, acuesta = 0.0},
+	caido = {brazo_d = Vector3(0.2, 0, 1.1), brazo_i = Vector3(-0.1, 0, -0.8), pierna_d = Vector3(0.1, 0, 0.2), pierna_i = Vector3(-0.05, 0, -0.15),
+		cabeza = Vector3(0, 0.5, 0), baja = 0.72, acuesta = 1.5},
+}
+
 static var _mallas := {}                 # las mallas se arman una sola vez por personaje
 
 var tipo := ""
@@ -17,6 +28,11 @@ var fase := 0.0
 var andar := 0.0                         # 0 = quieto, 1 = a toda velocidad
 var retroceso := 0.0
 var inclinacion := 0.0                   # hacia arriba o abajo, para apuntar
+var postura := ""
+var peso := 1.0                         # cuánto de la postura: baja a 0 para levantarse
+var habla := false                      # mueve la cabeza y una mano
+var _t_habla := 0.0
+var _brazos := []
 var _destello := 0.0
 var _blanco: StandardMaterial3D
 
@@ -44,6 +60,7 @@ func _init(que: String) -> void:
 				piezas.brazo_i.rotation = Vector3(1.25, -0.75, 0)
 			if tipo == "vorr":
 				_pieza("gorra", piezas.cabeza, Vector3.ZERO)
+			_brazos = [piezas.brazo_d.rotation, piezas.brazo_i.rotation]
 			for p in [piezas.torso, piezas.pierna_d, piezas.pierna_i]:
 				p.position.y -= eje.position.y
 		"crawler":
@@ -121,10 +138,44 @@ func animar(dt: float, velocidad: float, maxima: float) -> void:
 			piezas.cabeza.rotation.x = -cos(fase) * andar * 0.12
 			piezas.cola.rotation.y = sin(fase * 0.5) * 0.3
 			piezas.cola2.rotation.y = sin(fase * 0.5 - 0.8) * 0.4
+	if _brazos and (postura or habla):
+		_posar(dt)
 	if _destello > 0.0:
 		_destello -= dt
 		if _destello <= 0.0:
 			_cubrir(null)
+
+
+func poner_postura(cual: String, con_arma := false) -> void:
+	postura = cual
+	peso = 1.0
+	piezas.arma.visible = (con_arma or cual == "") and tipo not in CIVILES
+	if cual == "":
+		eje.position.y = 0.95
+		eje.rotation.x = 0.0
+		piezas.brazo_d.rotation = _brazos[0]
+		piezas.brazo_i.rotation = _brazos[1]
+
+
+func _posar(dt: float) -> void:
+	_t_habla = _t_habla + dt if habla else 0.0
+	if tipo not in CIVILES:
+		piezas.brazo_d.rotation = _brazos[0]
+		piezas.brazo_i.rotation = _brazos[1]
+	if postura:
+		var p: Dictionary = POSTURAS[postura]
+		for cual: String in p:
+			if piezas.has(cual):
+				piezas[cual].rotation = piezas[cual].rotation.lerp(p[cual], peso)
+		eje.position.y = 0.95 - p.baja * peso
+		eje.rotation.x = p.acuesta * peso
+	if habla:
+		piezas.cabeza.rotation.x += sin(_t_habla * 7.0) * 0.05
+		piezas.cabeza.rotation.y = sin(_t_habla * 2.3) * 0.12
+		if postura in ["firme", "sentado"] or tipo in CIVILES:
+			piezas.brazo_d.rotation.x += (0.6 + sin(_t_habla * 4.0) * 0.25) * minf(1.0, _t_habla * 3.0)
+	else:
+		piezas.cabeza.rotation.y = 0.0
 
 
 ## Se pinta de blanco un instante al recibir un golpe.
@@ -135,6 +186,26 @@ func destello(segundos := 0.08) -> void:
 		_blanco.albedo_color = Color.WHITE
 	_destello = segundos
 	_cubrir(_blanco)
+
+
+## Lo vuelve una proyección de luz, de un solo color y con renglones que bajan.
+func holograma(color: Color) -> void:
+	var codigo := Shader.new()
+	codigo.code = """shader_type spatial;
+render_mode unshaded, depth_draw_always, shadows_disabled, fog_disabled;
+uniform vec4 tono : source_color;
+varying float alto;
+void vertex() { alto = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; }
+void fragment() {
+	float claro = dot(COLOR.rgb, vec3(0.3, 0.6, 0.1));
+	float renglon = step(0.35, fract(alto * 4.0 + TIME * 0.7));
+	ALBEDO = tono.rgb * (0.12 + claro * 1.3) * (0.7 + 0.3 * renglon);
+	ALPHA = 0.8;
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = codigo
+	m.set_shader_parameter("tono", color)
+	_cubrir(m)
 
 
 func _cubrir(material: Material) -> void:
@@ -394,4 +465,39 @@ static func _mallas_vorr() -> Dictionary:
 	var gorra := Voxel.new().caja_redonda(_v(-8, 17, -7), _v(8, 21, 8), rojo).caja(_v(-7, 16, -11), _v(7, 17, -6), Color("15172a"))
 	gorra.caja(_v(-1, 18, -8), _v(1, 20, -8), oro)
 	m.gorra = gorra.malla(CUBO)
+	return m
+
+
+## Kratos: calvo, barba, tatuaje rojo y la espada en llamas del sprite 2D.
+static func _mallas_kratos() -> Dictionary:
+	var piel := Color("d6a878")
+	var rojo := Color("b3221a")
+	var cuero := Color("4a3216")
+	var negro := Color("2c1c10")
+	var torso := Voxel.new().caja_redonda(_v(-6, 0, -4), _v(6, 12, 4), piel)
+	torso.caja(_v(-5, 6, -5), _v(-1, 10, -5), piel).caja(_v(1, 6, -5), _v(5, 10, -5), piel)              # pecho
+	torso.caja_redonda(_v(-9, 8, -3), _v(-5, 13, 3), piel).caja_redonda(_v(5, 8, -3), _v(9, 13, 3), piel)
+	torso.caja(_v(-6, 0, -4), _v(6, 2, 4), cuero).caja(_v(-1, 0, -5), _v(1, 2, -5), Color("e8b838"))
+	torso.pintar(_v(2, 2, -5), _v(4, 13, -4), rojo).pintar(_v(2, 3, 4), _v(4, 13, 4), rojo).pintar(_v(5, 11, -3), _v(9, 13, 3), rojo)
+	for i in 5:                                                                 # faldón
+		torso.caja(_v(-6 + i * 3, -7 + absi(i - 2), -5), _v(-5 + i * 3, 0, -4), rojo if i % 2 == 0 else cuero)
+		torso.caja(_v(-6 + i * 3, -7 + absi(i - 2), 4), _v(-5 + i * 3, 0, 5), rojo if i % 2 == 0 else cuero)
+	var cabeza := Voxel.new().caja_redonda(_v(-5, 0, -5), _v(5, 12, 5), piel, 0.04).caja(_v(-3, 13, -3), _v(3, 13, 3), piel)
+	cabeza.caja(_v(-5, -1, -6), _v(5, 2, -3), negro).caja(_v(-3, -4, -7), _v(3, -1, -4), negro)          # barba
+	cabeza.pintar(_v(-5, 0, -4), _v(-5, 5, 1), negro).pintar(_v(5, 0, -4), _v(5, 5, 1), negro)
+	cabeza.caja(_v(-3, 3, -6), _v(3, 3, -6), negro).pintar(_v(-1, 2, -6), _v(1, 2, -6), Color("8a4a38"))
+	cabeza.caja(_v(-1, 4, -6), _v(1, 5, -6), piel)
+	for lado in [-1, 1]:
+		cabeza.pintar(_v(lado * 3 - 1, 6, -5), _v(lado * 3, 6, -5), Color("ffb02e"), true)
+		cabeza.caja(_v(lado * 3 - 1, 8, -6), _v(lado * 3 + 1, 8, -6), negro)
+	cabeza.pintar(_v(2, 9, -6), _v(4, 13, 5), rojo).pintar(_v(3, 3, -5), _v(3, 5, -5), rojo)              # tatuaje
+	var arma := Voxel.new().caja(_v(-1, -1, -3), _v(0, 1, 4), cuero).caja(_v(-3, 0, -5), _v(2, 1, -4), Color("8a6a2c"))
+	for i in 18:
+		var ancho := 2 if i < 13 else 1
+		arma.caja(_v(-ancho, 0, -6 - i), _v(ancho - 1, 1, -6 - i), Color("6a4a30") if i % 4 else Color("ff7a1a"), i % 4 == 0)
+		arma.caja(_v(-1, 2, -6 - i), _v(0, 2 + (i * 7) % 4, -6 - i), Color("ff8a1a") if i % 2 else Color("ffc23a"), true)
+	var m := _humanoide(torso, cabeza, piel, cuero, negro, piel, arma)
+	var brazo := Voxel.new().caja_redonda(_v(-2, -10, -3), _v(2, 2, 2), piel).caja(_v(-3, -9, -3), _v(2, -5, 2), cuero)
+	brazo.caja(_v(-1, -13, -1), _v(1, -10, 1), piel)
+	m.brazo = brazo.malla(CUBO)
 	return m
