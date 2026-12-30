@@ -39,6 +39,7 @@ var sospecha := 0.0                    # de 0 a 1: cuánto lo vieron los vigías
 var equipo: Array = []                 # con quiénes se puede alternar con TAB
 var reserva := {}                      # quién -> [vida, energía] del que no se maneja
 var hackeo: Hackeo                     # el minijuego en curso
+var a_oscuras := false
 var _firmes: Array = []                # los últimos lugares firmes por donde pasó
 var _t_firme := 0.0
 var _t_caida := -99.0
@@ -643,6 +644,8 @@ func _ubicar_cine() -> void:
 # ----------------------------------------------------------------------------
 func _empezar_linea() -> void:
 	hud.empezar_linea()
+	for a: Aliado in aliados:
+		a.visible = true
 	var quien: String = lineas[0][0]
 	_t_toma = 0.0
 	if plano.has("escena"):
@@ -748,6 +751,10 @@ func _entrada(evento: InputEvent) -> bool:
 					hackeo_listo.emit()
 				return true
 		return false
+	if estado == JUGANDO and evento.is_action_pressed("linterna"):
+		jugador.linterna.visible = not jugador.linterna.visible
+		sonido.sonar(["clic"], -10.0, 1.5)
+		return true
 	if estado == JUGANDO and evento.is_action_pressed("relevar"):
 		relevar()
 		return true
@@ -761,6 +768,14 @@ func _entrada(evento: InputEvent) -> bool:
 			return true
 		return false
 	return super(evento)
+
+
+## Corta o devuelve la luz del mapa. A oscuras se prende la linterna.
+func apagar_luz(si: bool) -> void:
+	a_oscuras = si
+	get_child(1).oscurecer(si)
+	jugador.linterna.visible = si
+	sonido.sonar(["explosion"], -10.0, 0.4 if si else 1.6)
 
 
 func _cerrar_dialogo() -> void:

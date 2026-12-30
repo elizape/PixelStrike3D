@@ -19,6 +19,9 @@ func _ready() -> void:
 
 
 func poner_musica(cual: String) -> void:
+	if cual == "":
+		musica.stop()
+		return
 	musica.stream = load("res://sonidos/%s.mp3" % cual)
 	musica.stream.loop = true
 	musica.play()

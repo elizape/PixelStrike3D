@@ -16,6 +16,8 @@ var cubierto := false                   # con el escudo arriba: de frente no le 
 var refuerzos: Array = []               # lugares por donde pide ayuda
 var centro_pelea := Vector3.ZERO        # el medio de la arena
 var modo := "orbita"                    # orbita, acerca, planta o corre
+var acorralado := false                 # Kratos en Khar: sin vida, esperando el golpe final
+var rematar := false
 var _arranco := false
 var _reloj := 0.0
 var _turno := 0
@@ -59,7 +61,14 @@ func recibir_danio(cantidad: float) -> void:
 	if intocable or quieto:
 		juego.sonido.sonar(["impacto_1"], -18.0, 1.6)
 		return
-	super(cantidad * (1.5 if _cansado else 1.0))
+	cantidad *= 1.5 if _cansado else 0.3 if juego is Historia and juego.a_oscuras else 1.0
+	if tipo == "sombra" and not rematar and cantidad >= vida:
+		vida = 1.0
+		acorralado = true
+		intocable = true
+		quieto = true
+		return
+	super(cantidad)
 
 
 func _jefe(dt: float, dist: float, frente: Vector3) -> Vector3:
@@ -325,31 +334,35 @@ func _plan_kratos() -> void:
 		await pausa(1.1 * ritmo())
 		var cual: String = ["bolas", "filas", "lluvia", "embestida", "erupcion"].filter(func(a): return a != ultimo).pick_random()
 		ultimo = cual
-		modo = "planta"
-		avisar(Color("ff7a1e"))
-		await pausa(0.45)
-		match cual:
-			"bolas":
-				for i in 2 + fase:
-					abanico(1 + mini(fase, 2), 16.0, "fuego", 99, randf_range(-6, 6))
-					await pausa(0.55)
-			"filas":
-				for i in fase:
-					franjas(6, 2.6, 6.2, 40.0, 1.15, Color("ff5a1f"), 0.6)
-					await pausa(1.5)
-			"lluvia":
-				modo = "orbita"
-				await lluvia(6 + 3 * fase, 0.42 - 0.06 * fase)
-				await pausa(0.6)
-			"embestida":
-				for i in 1 + fase / 2:
-					await embestir(30.0, 22.0, 0.85)
-				await cansarse(1.7)
-			"erupcion":
-				for i in fase:
-					await saltar(3.8, datos.danio * 1.2)
-					await pausa(0.5)
-				await cansarse(1.2)
+		await _ataque(cual)
+
+
+func _ataque(cual: String) -> void:
+	modo = "planta"
+	avisar(Color("ff7a1e"))
+	await pausa(0.45)
+	match cual:
+		"bolas":
+			for i in 2 + fase:
+				abanico(1 + mini(fase, 2), 16.0, "fuego", 99, randf_range(-6, 6))
+				await pausa(0.55)
+		"filas":
+			for i in fase:
+				franjas(6, 2.6, 6.2, 40.0, 1.15, Color("ff5a1f"), 0.6)
+				await pausa(1.5)
+		"lluvia":
+			modo = "orbita"
+			await lluvia(6 + 3 * fase, 0.42 - 0.06 * fase)
+			await pausa(0.6)
+		"embestida":
+			for i in 1 + fase / 2:
+				await embestir(30.0, 22.0, 0.85)
+			await cansarse(1.7)
+		"erupcion":
+			for i in fase:
+				await saltar(3.8, datos.danio * 1.2)
+				await pausa(0.5)
+			await cansarse(1.2)
 
 
 ## La Cazadora: ráfagas desde los dos cañones y una cortina de balas con un hueco.
@@ -456,3 +469,73 @@ func _otro_lugar(de: float, a: float) -> Vector3:
 		if q.distance_to(p) < 0.6:
 			return q + Vector3.UP * 0.05
 	return centro_pelea
+
+
+## Kratos en su tierra: lo de siempre, más clones y apagones.
+func _plan_sombra() -> void:
+	var ultimo := "apagon"
+	while true:
+		modo = "orbita"
+		await pausa(1.0 * ritmo())
+		var cual: String = ["bolas", "filas", "embestida", "erupcion", "clones", "apagon"].filter(func(a): return a != ultimo).pick_random()
+		ultimo = cual
+		match cual:
+			"clones":
+				await _clones()
+			"apagon":
+				await _apagon()
+			_:
+				await _ataque(cual)
+
+
+## Varios Kratos alrededor, tirando por turno. Los falsos son de humo.
+func _clones() -> void:
+	juego.sonido.sonar(["esquive"], -2.0, 0.6)
+	modo = "planta"
+	var giro := randf() * TAU
+	var lugares: Array = []
+	for i in 2 + fase:
+		var p := centro_pelea + Vector3(0, 0, -11).rotated(Vector3.UP, giro + i * TAU / (2 + fase))
+		lugares.append(NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, p) + Vector3.UP * 0.05)
+	Efectos.estallar(juego.mundo, centro(), Color("a05aff"), 40, 7.0, 0.2)
+	global_position = lugares[0]
+	reset_physics_interpolation()
+	var falsos: Array = []
+	for i in range(1, lugares.size()):
+		var m := Modelo.new("sombra")
+		juego.mundo.add_child(m)
+		m.position = lugares[i]
+		m.scale = modelo.scale
+		m.holograma(Color("a05aff"))
+		falsos.append(m)
+		Efectos.estallar(juego.mundo, m.position + Vector3.UP * 2, Color("a05aff"), 24, 6.0, 0.2)
+	await pausa(0.8)
+	for vuelta in 2 + fase:
+		for n: Node3D in [self] + falsos:
+			var d := juego.jugador.global_position - n.global_position
+			(modelo if n == self else n).rotation.y = atan2(-d.x, -d.z)
+			var desde := n.global_position + Vector3.UP * 2.0
+			var rumbo := (juego.jugador.global_position + Vector3.UP - desde).normalized()
+			Bala.crear(juego, desde + rumbo * 1.5, rumbo * datos.bala, datos.danio, false, "fuego")
+			juego.sonido.sonar(["fuego_1", "fuego_2"], -10.0, 0.7)
+			await pausa(0.3)
+		await pausa(0.35)
+	for m: Modelo in falsos:
+		Efectos.estallar(juego.mundo, m.position + Vector3.UP * 2, Color("6a3aa0"), 24, 5.0, 0.2)
+		m.queue_free()
+
+
+## Corta la luz y embiste. A oscuras casi no le entra nada: hay que prender un reflector.
+func _apagon() -> void:
+	juego.apagar_luz(true)
+	modo = "orbita"
+	await pausa(1.0)
+	for i in 3 + fase:
+		await embestir(24.0, 17.0, 0.9)
+		await pausa(0.5)
+		if not juego.a_oscuras:
+			Efectos.fogonazo(juego.mundo, centro(), Color.WHITE)
+			await cansarse(3.0)
+			return
+	juego.apagar_luz(false)
+	await cansarse(1.0)
