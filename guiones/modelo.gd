@@ -213,6 +213,19 @@ func encapuchar(color := Color("6a5238")) -> void:
 		piezas[cual].add_child(m)
 
 
+## El disfraz de Abaddon: un cráneo con cuernos encima de la cabeza.
+func poner_craneo() -> void:
+	if piezas.cabeza.has_node("capa"):
+		return
+	var m := MeshInstance3D.new()
+	m.name = "capa"
+	m.mesh = Infierno.malla_craneo()
+	m.scale = Vector3.ONE * 0.57
+	m.position = Vector3(0, -0.12, -0.02)
+	m.layers = 1 | CAPA
+	piezas.cabeza.add_child(m)
+
+
 func quitar_capa() -> void:
 	for cual in ["cabeza", "torso"]:
 		for n in piezas[cual].get_children():

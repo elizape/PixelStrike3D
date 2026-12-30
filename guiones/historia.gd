@@ -610,7 +610,9 @@ func pasear(si := true, disfrazados := false) -> void:
 		q.modelo.desarmar(si)
 		if q is Aliado:
 			q.desarmado = si
-		if disfrazados:
+		if disfrazados and numero > 8:
+			q.modelo.poner_craneo()
+		elif disfrazados:
 			q.modelo.encapuchar()
 		elif not si:
 			q.modelo.quitar_capa()

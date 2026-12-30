@@ -504,6 +504,21 @@ func puesto(lugar: Vector3, giro: float, color: Color, cerrado := false) -> void
 	lampara(lugar + Vector3(0, 2.3, 0), color.lightened(0.4), 6.0, 1.3)
 
 
+## Letras talladas en una pared. `giro` en grados: hacia dónde miran.
+func letrero(lugar: Vector3, giro: float, texto: String, color: Color, tam := 0.4) -> Label3D:
+	var l := Label3D.new()
+	l.text = texto
+	l.font = load("res://imagenes/fuente.ttf")
+	l.font_size = 48
+	l.outline_size = 0
+	l.pixel_size = tam / 48.0
+	l.modulate = color
+	l.position = lugar
+	l.rotation.y = deg_to_rad(giro)
+	add_child(l)
+	return l
+
+
 ## Montón de bultos: escombros, raíces, piedras. Solo decoran, salvo que `solido` sea mayor que 0.
 func bultos(lugar: Vector3, abre: Vector3, cuantos: int, tam: float, material: Material, semilla := 1, solido := false) -> void:
 	var azar := RandomNumberGenerator.new()
