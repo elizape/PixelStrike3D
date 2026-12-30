@@ -104,7 +104,7 @@ class Vigia extends Node3D:
 	var _i := 1
 	var _espera := 0.0
 	var _cono := MeshInstance3D.new()
-	var _color := Efectos.luz(Color(1.0, 0.85, 0.3, 0.3)).duplicate() as StandardMaterial3D
+	var _color := Efectos.luz(Color(1.0, 0.8, 0.2, 0.5)).duplicate() as StandardMaterial3D
 
 	static func crear(en: Historia, camino: Array) -> Vigia:
 		var v := Vigia.new()
@@ -149,9 +149,9 @@ class Vigia extends Node3D:
 			_espera = maxf(_espera, 0.7)
 			var d := j.global_position - global_position
 			modelo.rotation.y = lerp_angle(modelo.rotation.y, atan2(-d.x, -d.z), dt * 3.0)
-			_color.albedo_color = Color(1.0, 0.25, 0.15, 0.45)
+			_color.albedo_color = Color(1.0, 0.2, 0.1, 0.6)
 		else:
-			_color.albedo_color = Color(1.0, 0.85, 0.3, 0.3)
+			_color.albedo_color = Color(1.0, 0.8, 0.2, 0.5)
 			var d: Vector3 = ruta[_i] - position
 			_espera -= dt
 			if d.length() < 0.2:

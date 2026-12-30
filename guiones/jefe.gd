@@ -409,3 +409,50 @@ func _plan_drax() -> void:
 			await pausa(0.5)
 		if _turno % 2 == 0:
 			llamar(["guardia"], 1)
+
+
+## Sarn: desaparece, aparece en otro lado, tira en abanico y marca franjas de láser.
+func _plan_sarn() -> void:
+	modo = "planta"
+	while true:
+		_turno += 1
+		Efectos.estallar(juego.mundo, centro(), Color("d2bec8"), 34, 6.0, 0.16)
+		juego.sonido.sonar(["esquive"], -4.0, 0.7)
+		intocable = true
+		_estado = MARCA                           # mientras no está, no lastima
+		visible = false
+		await pausa(0.55)
+		global_position = _otro_lugar(5.5, 13.0)
+		reset_physics_interpolation()
+		visible = true
+		intocable = false
+		_estado = BUSCA
+		var d := hacia_jugador()
+		modelo.rotation.y = atan2(-d.x, -d.z)
+		Efectos.estallar(juego.mundo, centro(), Color("d2bec8"), 34, 6.0, 0.16)
+		modo = "orbita"
+		await pausa(0.55 * ritmo())
+		for i in 3 if enojado() else 2:
+			abanico(2 if enojado() else 1, 11.0)
+			await pausa(0.45)
+		if _turno % 2 == 0:
+			modo = "planta"
+			avisar(Color("ff4a5a"))
+			franjas(5 if enojado() else 4, 2.2, 5.5, 40.0, 1.1, Color("ff4a5a"))
+			await pausa(1.4)
+			modo = "orbita"
+		if _turno % 4 == 0:
+			llamar(["dron"], 1)
+		await pausa(1.1 * ritmo())
+
+
+## Un punto de la arena por donde se pueda caminar, a esa distancia del jugador.
+func _otro_lugar(de: float, a: float) -> Vector3:
+	var mapa_nav := get_world_3d().navigation_map
+	for i in 20:
+		var p := juego.jugador.global_position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(de, a)
+		p.y = centro_pelea.y
+		var q := NavigationServer3D.map_get_closest_point(mapa_nav, p)
+		if q.distance_to(p) < 0.6:
+			return q + Vector3.UP * 0.05
+	return centro_pelea

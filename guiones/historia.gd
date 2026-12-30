@@ -41,6 +41,7 @@ var reserva := {}                      # quién -> [vida, energía] del que no s
 var hackeo: Hackeo                     # el minijuego en curso
 var _firmes: Array = []                # los últimos lugares firmes por donde pasó
 var _t_firme := 0.0
+var _t_caida := -99.0
 var _t_quema := 0.0
 var empezo := 0                         # tramo por el que se entró
 var _region: NavigationRegion3D
@@ -174,8 +175,10 @@ func _physics_process(dt: float) -> void:
 		if _t_firme <= 0.0 and jugador.is_on_floor() and jugador.esquivando <= 0.0:
 			_t_firme = 0.4
 			_firmes = [_firmes[1], _firmes[2], jugador.global_position] if _firmes else [jugador.global_position, jugador.global_position, jugador.global_position]
-		if jugador.global_position.y < fondo:                # se cayó: vuelve al último lugar firme
-			jugador.global_position = (_firmes[0] if _firmes else inicios[tramo][0]) + Vector3.UP * 0.1
+		if jugador.global_position.y < fondo or jugador.velocity.y < -38.0:                # se cayó: vuelve al último lugar firme
+			var firme: Vector3 = _firmes[0] if _firmes and reloj - _t_caida > 8.0 else inicios[tramo][0]
+			_t_caida = reloj
+			jugador.global_position = NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, firme) + Vector3.UP * 0.1
 			jugador.velocity = Vector3.ZERO
 			jugador.reset_physics_interpolation()
 			jugador.recibir_danio(12.0, jugador.global_position)
