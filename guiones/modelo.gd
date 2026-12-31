@@ -93,6 +93,20 @@ static func armar(cual: String) -> Dictionary:
 	return _mallas_civil(CIVILES.find(cual)) if cual in CIVILES else load("res://guiones/modelo.gd").call("_mallas_" + cual)
 
 
+## La malla del arma de la tienda: cada personaje ya trae la suya modelada.
+static func malla_arma(arma: String) -> Mesh:
+	var de: String = Ajustes.ARMAS[arma].modelo
+	if not _mallas.has(de):
+		_mallas[de] = armar(de)
+	return _mallas[de].arma
+
+
+## Cambia el arma en mano; "" = la propia del personaje.
+func poner_arma(arma: String) -> void:
+	if piezas.has("arma"):
+		piezas.arma.mesh = malla_arma(arma) if Ajustes.ARMAS.has(arma) else _mallas[tipo].arma
+
+
 func _cuerpo() -> String:
 	return Abaddon.CUERPOS[tipo] if Abaddon.CUERPOS.has(tipo) else "cosa" if tipo in Bestiario.COSAS else base if base in ["crawler", "zyrak"] else "humano"
 

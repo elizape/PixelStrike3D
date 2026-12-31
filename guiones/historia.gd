@@ -26,7 +26,11 @@ var objetivo := ""
 var marca = null                       # Vector3 al que apunta el rombo, o null
 var jefe: Enemigo
 var reloj := 0.0
-var cristales := 0
+var cristales := 0:
+	set(v):
+		if v > cristales and guardar:
+			sumar_cristales(v - cristales)       # lo que se junta va a la billetera de la tienda
+		cristales = v
 var chapas := 0
 var muertes := 0
 var hechos := {}
@@ -204,6 +208,42 @@ static func guardado() -> Dictionary:
 	var hay := cap <= Principal.CAPITULOS                 # si terminó el último, queda guardado para la versión que viene
 	return {maximo = archivo.get_value("historia", "maximo", cap), capitulo = cap if hay else Principal.CAPITULOS,
 		tramo = archivo.get_value("historia", "tramo", 0) if hay else 0}
+
+
+## Billetera y armas de la tienda: {cristales, compradas, equipada ("" = la del personaje)}.
+static func tienda() -> Dictionary:
+	var archivo := ConfigFile.new()
+	archivo.load(RUTA)
+	return {cristales = archivo.get_value("tienda", "cristales", 0), compradas = archivo.get_value("tienda", "compradas", []),
+		equipada = archivo.get_value("tienda", "equipada", "")}
+
+
+static func _guardar_tienda(t: Dictionary) -> void:
+	var archivo := ConfigFile.new()
+	archivo.load(RUTA)
+	for k: String in t:
+		archivo.set_value("tienda", k, t[k])
+	archivo.save(RUTA)
+
+
+static func sumar_cristales(n: int) -> void:
+	var t := tienda()
+	_guardar_tienda({cristales = t.cristales + n})
+
+
+## Compra y equipa; false si ya estaba comprada o no alcanzan los cristales.
+static func comprar(arma: String) -> bool:
+	var t := tienda()
+	var precio: int = Ajustes.ARMAS[arma].precio
+	if arma in t.compradas or t.cristales < precio:
+		return false
+	t.compradas.append(arma)
+	_guardar_tienda({cristales = t.cristales - precio, compradas = t.compradas, equipada = arma})
+	return true
+
+
+static func equipar(arma: String) -> void:
+	_guardar_tienda({equipada = arma})
 
 
 func _physics_process(dt: float) -> void:

@@ -22,6 +22,19 @@ const PERSONAJES := {
 		bala = [42.0, 2.0], forma = "disco", perdigones = 1, abanico = 0.0, especial = "ESTAMPIDA",
 		detalle = "Su disco salta a otros dos enemigos. La Estampida atraviesa hasta cinco de una corrida."},
 }
+## Armas de la tienda (se pagan con cristales). `modelo`: de qué personaje es el arma modelada. `tiro` pisa el disparo del personaje; su especial no cambia.
+const ARMAS := {
+	pistola = {nombre = "PISTOLA", modelo = "jade", precio = 15, detalle = "Rápida y liviana. Poco daño, pero no para de disparar.",
+		tiro = {danio = 5.0, cadencia = 0.16, bala = [70.0, 3.0], forma = "pistola", perdigones = 1, abanico = 0.8}},
+	fusil = {nombre = "FUSIL", modelo = "byte", precio = 30, detalle = "Parejo a cualquier distancia.",
+		tiro = {danio = 10.0, cadencia = 0.32, bala = [75.0, 3.0], forma = "fusil", perdigones = 1, abanico = 0.0}},
+	escopeta = {nombre = "ESCOPETA", modelo = "bellum", precio = 45, detalle = "Seis perdigones: letal de cerca, floja de lejos.",
+		tiro = {danio = 6.0, cadencia = 0.75, bala = [62.0, 0.32], forma = "perdigon", perdigones = 6, abanico = 4.0}},
+	disco = {nombre = "LANZADISCOS", modelo = "ferox", precio = 60, detalle = "El disco rebota y salta a otros enemigos.",
+		tiro = {danio = 13.0, cadencia = 0.48, bala = [42.0, 2.0], forma = "disco", perdigones = 1, abanico = 0.0}},
+	bola = {nombre = "LANZAFUEGO", modelo = "kratos", precio = 80, detalle = "Bola de fuego lenta que explota. Pega fuerte.",
+		tiro = {danio = 17.0, cadencia = 0.7, bala = [40.0, 2.2], forma = "bola", perdigones = 1, abanico = 0.0}},
+}
 ## Capítulo al que hay que llegar en la historia para usar a cada uno en el arcade.
 const DESBLOQUEO := {byte = 1, jade = 3, kratos = 5, bellum = 12, ferox = 14}
 const BOLA_RADIO := 3.2            # la bola de fuego de Kratos explota

@@ -18,6 +18,9 @@ var _t := 0.0
 var _camara := Camera3D.new()
 var _modelo: Modelo
 var _lienzo: Lienzo
+var _fotos := {}                       # arma -> imagen
+var _vista := ""                       # arma que lleva el modelo de la tienda
+var _tienda := Historia.tienda()       # se relee al entrar y al comprar, no en cada cuadro
 
 
 func _ready() -> void:
@@ -35,9 +38,50 @@ func _ready() -> void:
 	_lienzo.menu = self
 	capa.add_child(_lienzo)
 	_poner_modelo()
+	_hacer_fotos()
+
+
+## Una imagen de cada arma: se dibuja una vez en un viewport aparte.
+func _hacer_fotos() -> void:
+	for k: String in Ajustes.ARMAS:
+		var malla := Modelo.malla_arma(k)
+		var caja := malla.get_aabb()
+		var vp := SubViewport.new()
+		vp.size = Vector2i(256, 160)
+		vp.own_world_3d = true
+		vp.transparent_bg = true
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		var ambiente := WorldEnvironment.new()
+		ambiente.environment = Environment.new()
+		ambiente.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		ambiente.environment.ambient_light_color = Color.WHITE
+		ambiente.environment.ambient_light_energy = 0.7
+		vp.add_child(ambiente)
+		var sol := DirectionalLight3D.new()
+		sol.rotation_degrees = Vector3(-40, 30, 0)
+		vp.add_child(sol)
+		var m := MeshInstance3D.new()
+		m.mesh = malla
+		vp.add_child(m)
+		var cam := Camera3D.new()
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = maxf(caja.size.z / 1.6, caja.size.y) * 1.5
+		vp.add_child(cam)
+		add_child(vp)
+		cam.look_at_from_position(caja.get_center() + Vector3(10, 4, 5), caja.get_center())
+		_fotos[k] = vp.get_texture()
+
+
+## El arma que se ve en mano: en la tienda, la que está apuntada.
+func _arma_vista() -> String:
+	if pagina != "tienda":
+		return ""
+	var armas := Ajustes.ARMAS.keys()
+	return armas[indice - 1] if indice >= 1 and indice <= armas.size() else _tienda.equipada
 
 
 func _poner_modelo() -> void:
+	_vista = ""
 	if _modelo:
 		_modelo.queue_free()
 	_modelo = Modelo.new(PERSONAJES[elegido])
@@ -56,7 +100,13 @@ static func disponible(quien: String) -> bool:
 
 func opciones() -> Array:
 	match pagina:
-		"inicio": return ["MODO HISTORIA", "MODO ARCADE", "CONTROLES", "SONIDO", "SALIR"]
+		"inicio": return ["MODO HISTORIA", "MODO ARCADE", "TIENDA", "CONTROLES", "SONIDO", "SALIR"]
+		"tienda":
+			var lista := ["ARMA DEL PERSONAJE" + ("   [EQUIPADA]" if _tienda.equipada == "" else "")]
+			for k: String in Ajustes.ARMAS:
+				var a: Dictionary = Ajustes.ARMAS[k]
+				lista.append("%s   %s" % [a.nombre, "[EQUIPADA]" if _tienda.equipada == k else "comprada" if k in _tienda.compradas else "%d cristales" % a.precio])
+			return lista + ["VOLVER"]
 		"historia":
 			var g := Historia.guardado()
 			var empezada: bool = g.capitulo > 1 or g.tramo > 0
@@ -75,8 +125,11 @@ func opciones() -> Array:
 func _process(dt: float) -> void:
 	_t += dt
 	_modelo.animar(dt, 0.0, 1.0)
+	if _arma_vista() != _vista:
+		_vista = _arma_vista()
+		_modelo.poner_arma(_vista)
 	_modelo.rotation.y = PI + 0.35 + sin(_t * 0.5) * 0.35
-	var lugar := Vector3(1.5, 1.35, 5.4) if pagina == "personajes" else Vector3(-1.5, 1.4, 5.8)
+	var lugar := Vector3(1.5, 1.35, 5.4) if pagina == "personajes" else Vector3(-0.3, 1.4, 5.8) if pagina == "tienda" else Vector3(-1.5, 1.4, 5.8)
 	_camara.position = _camara.position.lerp(lugar, 1.0 - exp(-5.0 * dt)) if _t > 0.1 else lugar
 	_camara.rotation = Vector3(-0.03, 0, 0)
 
@@ -133,6 +186,7 @@ func _girar(paso: int) -> void:
 func _ir(a: String) -> void:
 	pagina = a
 	indice = 0
+	_tienda = Historia.tienda()
 	if a != "personajes" and elegido != 0:
 		elegido = 0
 		_poner_modelo()
@@ -146,9 +200,21 @@ func _elegir() -> void:
 			match indice:
 				0: _ir("historia")
 				1: _ir("personajes")
-				2: _ir("controles")
-				3: _ir("sonido")
-				4: get_tree().quit()
+				2: _ir("tienda")
+				3: _ir("controles")
+				4: _ir("sonido")
+				5: get_tree().quit()
+		"tienda":
+			var armas := Ajustes.ARMAS.keys()
+			if indice == armas.size() + 1:
+				_ir("inicio")
+				return
+			var k: String = "" if indice == 0 else armas[indice - 1]
+			if k == "" or k in _tienda.compradas:
+				Historia.equipar(k)
+			elif not Historia.comprar(k):
+				$Sonido.sonar(["impacto_1"], -8.0, 0.6)
+			_tienda = Historia.tienda()
 		"historia":
 			var op: String = opciones()[indice]
 			if op.begins_with("CONTINUAR"):
@@ -183,6 +249,8 @@ class Lienzo extends Hud:
 		queue_redraw()
 
 	func _caja(i: int) -> Rect2:
+		if menu.pagina == "tienda":
+			return Rect2(110, 330 + i * 62, 640, 54)
 		if menu.pagina == "capitulos":                 # dos columnas: son muchos
 			return Rect2(110 + (i % 2) * 600, 370 + (i / 2) * 58, 580, 50)
 		return Rect2(110, 370 + i * 78, 620, 62)
@@ -220,7 +288,46 @@ class Lienzo extends Hud:
 			if este:
 				_marco(r, DORADO)
 			_texto(ops[i], 28 if r.size.y > 55 else 22, DORADO if este else Color.WHITE, r.position + Vector2(28, r.size.y / 2 + 10), HORIZONTAL_ALIGNMENT_LEFT)
+			if menu.pagina == "tienda" and i >= 1 and i <= menu._fotos.size():
+				draw_texture_rect(menu._fotos[Ajustes.ARMAS.keys()[i - 1]], Rect2(r.end.x - 100, r.position.y + 3, 80, 48), false)
+		if menu.pagina == "tienda":
+			_dibujar_tienda()
+			return
 		_texto("W / S o mouse para elegir, Enter o clic para entrar", 18, GRIS, Vector2(110, 850), HORIZONTAL_ALIGNMENT_LEFT)
+
+	func _dibujar_tienda() -> void:
+		var armas := Ajustes.ARMAS.keys()
+		var cuadro := Rect2(size.x - 280, 40, 240, 70)           # saldo, arriba a la derecha
+		_panel(cuadro, CIAN)
+		var c := cuadro.position + Vector2(48, 35)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -22), c + Vector2(16, -6), c + Vector2(0, 22), c + Vector2(-16, -6)]), Color("82f0ff"))
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -22), c + Vector2(16, -6), c + Vector2(0, -2), c + Vector2(-16, -6)]), Color("d8fbff"))
+		_texto(str(menu._tienda.cristales), 34, Color.WHITE, cuadro.position + Vector2(86, 47), HORIZONTAL_ALIGNMENT_LEFT)
+		_texto("Enter: comprar o equipar     Esc: volver", 21, GRIS, Vector2(110, 850), HORIZONTAL_ALIGNMENT_LEFT)
+		if menu.indice > armas.size():                 # sobre VOLVER no hay nada que mostrar
+			return
+		var r := Rect2(size.x - 500, 300, 400, 480)
+		_panel(r, CIAN)
+		var p := r.position
+		if menu.indice >= 1 and menu.indice <= armas.size():
+			var a: Dictionary = Ajustes.ARMAS[armas[menu.indice - 1]]
+			var t: Dictionary = a.tiro
+			_texto(a.nombre, 32, DORADO, p + Vector2(30, 100), HORIZONTAL_ALIGNMENT_LEFT)
+			_texto("Valor: %d cristales" % a.precio, 22, Color("82f0ff"), p + Vector2(30, 135), HORIZONTAL_ALIGNMENT_LEFT)
+			draw_texture_rect(menu._fotos[armas[menu.indice - 1]], Rect2(p + Vector2(40, 150), Vector2(320, 200)), false)
+			_texto("Daño %.0f x %d     Cadencia %.2f s" % [t.danio, t.perdigones, t.cadencia], 19, Color.WHITE, p + Vector2(30, 375), HORIZONTAL_ALIGNMENT_LEFT)
+			var y := 410.0
+			var renglon := ""
+			for palabra in (a.detalle as String).split(" "):
+				if _fuente.get_string_size(renglon + palabra, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x > 340:
+					_texto(renglon, 17, GRIS, p + Vector2(30, y), HORIZONTAL_ALIGNMENT_LEFT)
+					renglon = ""
+					y += 26
+				renglon += palabra + " "
+			_texto(renglon, 17, GRIS, p + Vector2(30, y), HORIZONTAL_ALIGNMENT_LEFT)
+		elif menu.indice == 0:
+			_texto("Cada personaje usa su propia arma.", 19, Color.WHITE, p + Vector2(30, 150), HORIZONTAL_ALIGNMENT_LEFT)
+
 
 	func _dibujar_personaje() -> void:
 		var d: Dictionary = Ajustes.PERSONAJES[PERSONAJES[menu.elegido]]
