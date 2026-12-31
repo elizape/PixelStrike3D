@@ -21,6 +21,8 @@ var _lienzo: Lienzo
 var _fotos := {}                       # arma -> imagen
 var _vista := ""                       # arma que lleva el modelo de la tienda
 var _tienda := Historia.tienda()       # se relee al entrar y al comprar, no en cada cuadro
+var _guardado := Historia.guardado()   # lo mismo: se relee al cambiar de página
+var _porcentaje := Historia.porcentaje()
 
 
 func _ready() -> void:
@@ -120,22 +122,15 @@ func opciones() -> Array:
 				lista.append("%s   %s" % [a.nombre, "[EQUIPADA]" if _equipada() == k else "comprada" if k in _tienda.compradas else "%d cristales" % a.precio])
 			return lista + ["VOLVER"]
 		"historia":
-			var g := Historia.guardado()
+			var g := _guardado
 			var empezada: bool = g.capitulo > 1 or g.tramo > 0
-			var lista := ["CONTINUAR: CAPÍTULO %d" % g.capitulo] if empezada else ["CAPÍTULO 1: " + TITULOS[0]]
-			if g.maximo > 1:
-				lista.append("ELEGIR CAPÍTULO")
-			elif empezada:
-				lista.append("EMPEZAR DE NUEVO")
-			return lista + ["VOLVER"]
-		"capitulos":
-			var n := mini(Historia.guardado().maximo, Principal.CAPITULOS)
-			return range(n).map(func(i): return "%d. %s" % [i + 1, TITULOS[i]]) + ["VOLVER"]
+			return ["CONTINUAR: CAPÍTULO %d" % g.capitulo if empezada else "CAPÍTULO 1: " + TITULOS[0], "ELEGIR CAPÍTULO", "VOLVER"]
 	return []
 
 
 func _process(dt: float) -> void:
 	_t += dt
+	_modelo.visible = pagina != "capitulos"
 	_modelo.animar(dt, 0.0, 1.0)
 	if _arma_vista() != _vista:
 		_vista = _arma_vista()
@@ -161,6 +156,15 @@ func _input(evento: InputEvent) -> void:
 				_girar(1)
 			else:
 				_elegir()
+		elif pagina == "capitulos":
+			if _lienzo.sobre_volver():
+				_ir("historia")
+			else:
+				var lado := _lienzo.lado_carrusel()
+				if lado == 0:
+					_elegir()
+				elif absi(lado) == 1:
+					_pasar(lado)
 		elif pagina == "tienda" and _lienzo.flecha() != 0:
 			_girar(_lienzo.flecha())
 		elif _lienzo.apuntado() >= 0:
@@ -176,12 +180,13 @@ func _input(evento: InputEvent) -> void:
 	elif evento.is_action_pressed("ui_accept"):
 		_elegir()
 	elif evento.is_action_pressed("pausa") and pagina != "inicio":
-		_ir("inicio")
-	elif pagina in ["personajes", "tienda"] and (evento.is_action_pressed("izquierda") or evento.is_action_pressed("derecha") or evento.is_action_pressed("ui_left") or evento.is_action_pressed("ui_right")):
-		if evento.is_action_pressed("izquierda") or evento.is_action_pressed("ui_left"):
-			_girar(-1)
+		_ir("historia" if pagina == "capitulos" else "inicio")
+	elif pagina in ["personajes", "tienda", "capitulos"] and (evento.is_action_pressed("izquierda") or evento.is_action_pressed("derecha") or evento.is_action_pressed("ui_left") or evento.is_action_pressed("ui_right")):
+		var paso := -1 if evento.is_action_pressed("izquierda") or evento.is_action_pressed("ui_left") else 1
+		if pagina == "capitulos":
+			_pasar(paso)
 		else:
-			_girar(1)
+			_girar(paso)
 	elif opciones():
 		if evento.is_action_pressed("adelante") or evento.is_action_pressed("arriba"):
 			indice = posmod(indice - 1, opciones().size())
@@ -189,6 +194,19 @@ func _input(evento: InputEvent) -> void:
 		elif evento.is_action_pressed("atras") or evento.is_action_pressed("abajo"):
 			indice = posmod(indice + 1, opciones().size())
 			$Sonido.sonar(["cosas/mover"], -6.0)
+
+
+## Corre el carrusel de capítulos; en las puntas no da la vuelta.
+func _pasar(paso: int) -> void:
+	var antes := indice
+	indice = clampi(indice + paso, 0, Principal.CAPITULOS - 1)
+	if indice != antes:
+		_lienzo.pulso[paso] = 1.0
+		$Sonido.sonar(["cosas/mover"], -6.0)
+
+
+func _alcanzado(i: int) -> bool:
+	return i < _guardado.maximo
 
 
 func _girar(paso: int) -> void:
@@ -206,6 +224,11 @@ func _ir(a: String) -> void:
 	pagina = a
 	indice = 0
 	_tienda = Historia.tienda()
+	_guardado = Historia.guardado()
+	_porcentaje = Historia.porcentaje()
+	if a == "capitulos":                               # arranca en el que se está jugando
+		indice = _guardado.capitulo - 1
+		_lienzo.corrido = indice
 	if a != "personajes" and elegido != 0:
 		elegido = 0
 		_poner_modelo()
@@ -237,7 +260,7 @@ func _elegir() -> void:
 		"historia":
 			var op: String = opciones()[indice]
 			if op.begins_with("CONTINUAR"):
-				var g := Historia.guardado()
+				var g := _guardado
 				principal.jugar_historia.call_deferred(g.capitulo, g.tramo, g.tramo == 0)
 			elif op == "VOLVER":
 				_ir("inicio")
@@ -246,8 +269,8 @@ func _elegir() -> void:
 			else:
 				principal.jugar_historia.call_deferred(1)
 		"capitulos":
-			if indice == opciones().size() - 1:
-				_ir("historia")
+			if not _alcanzado(indice):
+				$Sonido.sonar(["impacto_1"], -8.0, 0.6)
 			else:
 				principal.jugar_historia.call_deferred(indice + 1)
 		"personajes":
@@ -262,16 +285,24 @@ func _elegir() -> void:
 class Lienzo extends Hud:
 	var menu: Menu
 	var _titulo: Texture2D = load("res://imagenes/titulo.png")
+	var _capitulos := range(1, Principal.CAPITULOS + 1).map(func(n): return load("res://imagenes/capitulos/%d.jpg" % n))
+	var pulso := {-1: 0.0, 1: 0.0}     # lado -> 1 recién apretada la flecha, y baja hasta 0
+	var corrido := 0.0                 # qué capítulo está en el centro; se desliza hasta el elegido
+
+	func _ready() -> void:
+		super()
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS      # las fotos se achican a los costados
 
 	func _process(dt: float) -> void:
 		_t += dt
+		for lado: int in pulso:
+			pulso[lado] = maxf(0.0, pulso[lado] - dt / 0.25)
+		corrido = lerpf(corrido, menu.indice, 1.0 - exp(-11.0 * dt)) if menu.pagina == "capitulos" else 0.0
 		queue_redraw()
 
 	func _caja(i: int) -> Rect2:
 		if menu.pagina == "tienda":
 			return Rect2(110, 330 + i * 62, 640, 54)
-		if menu.pagina == "capitulos":                 # dos columnas: son muchos
-			return Rect2(110 + (i % 2) * 600, 370 + (i / 2) * 58, 580, 50)
 		return Rect2(110, 370 + i * 78, 620, 62)
 
 	func apuntado() -> int:
@@ -290,10 +321,88 @@ class Lienzo extends Hud:
 	func _caja_flecha(lado: int) -> Rect2:
 		return Rect2(925 + lado * 130 - 30, 730, 60, 60)
 
+	## La tarjeta del capítulo `i`: la foto, y abajo el título. Las de los costados se ven más chicas.
+	func _tarjeta(i: int) -> Rect2:
+		var d := i - corrido
+		var tam := Vector2(720, 505) * lerpf(1.0, 0.68, minf(absf(d), 1.0))
+		return Rect2(Vector2(size.x / 2.0 + d * 640.0, 552) - tam / 2.0, tam)
+
+	func _flecha_carrusel(lado: int) -> Rect2:
+		return Rect2(size.x / 2.0 + lado * 410 - 32, 520, 64, 64)
+
+	## A qué está apuntando el mouse: 0 = la tarjeta del centro, -1 o 1 = la flecha o la tarjeta de ese lado, 2 = nada.
+	func lado_carrusel() -> int:
+		var p := get_local_mouse_position()
+		for lado: int in [-1, 1]:
+			if _flecha_carrusel(lado).has_point(p):
+				return lado
+		for d: int in [0, -1, 1]:
+			var i := menu.indice + d
+			if i >= 0 and i < Principal.CAPITULOS and _tarjeta(i).has_point(p):
+				return d
+		return 2
+
+	func _caja_volver() -> Rect2:
+		return Rect2(110, 826, 190, 44)
+
+	func sobre_volver() -> bool:
+		return _caja_volver().has_point(get_local_mouse_position())
+
+	func _dibujar_carrusel() -> void:
+		var orden := range(Principal.CAPITULOS).filter(func(i): return absf(i - corrido) < 2.5)
+		orden.sort_custom(func(a, b): return absf(a - corrido) > absf(b - corrido))      # la del centro, encima
+		for i: int in orden:
+			var r := _tarjeta(i)
+			var k := r.size.x / 720.0
+			var cerca := 1.0 - minf(absf(i - corrido), 1.0)
+			var hay: bool = menu._alcanzado(i)
+			draw_rect(r.grow(-6), Color(FONDO, 1.0))
+			var foto := Rect2(r.position + Vector2(12, 12) * k, Vector2(696, 391.5) * k)
+			if hay:
+				draw_texture_rect(_capitulos[i], foto, false)
+			else:                                      # sin foto ni título: no se adelanta nada
+				draw_rect(foto, Color("14101e"))
+				_texto("?", int(150 * k), VACIO, foto.get_center() + Vector2(0, 50 * k))
+			var medio := r.get_center().x
+			_texto("CAPÍTULO %d" % (i + 1), int(20 * k), ENERGIA if hay else GRIS, Vector2(medio, r.position.y + 436 * k))
+			_texto(TITULOS[i] if hay else "BLOQUEADO", int(32 * k), DORADO if hay else GRIS, Vector2(medio, r.position.y + 477 * k))
+			draw_rect(r.grow(-6), Color(0, 0.04, 0.06, 0.6 * (1.0 - cerca)))
+			_marco(r, CIAN.lerp(DORADO if hay else GRIS, cerca))
+		for lado: int in [-1, 1]:
+			var u: float = pulso[lado]
+			if u == 0.0 and (menu.indice + lado < 0 or menu.indice + lado >= Principal.CAPITULOS):
+				continue                               # en la punta se va recién cuando termina el pulso
+			# Al apretarla salta hacia su lado, crece y se enciende
+			var caja := _flecha_carrusel(lado).grow(8.0 * u)
+			caja.position.x += 12.0 * lado * u
+			_panel(caja, DORADO.lerp(Color.WHITE, u))
+			draw_rect(caja.grow(-6), Color(DORADO, 0.4 * u))
+			var f := caja.get_center()
+			var k := 1.0 + 0.3 * u
+			draw_colored_polygon(PackedVector2Array([f + Vector2(14 * lado, 0) * k, f + Vector2(-9 * lado, -16) * k, f + Vector2(-9 * lado, 16) * k]), DORADO.lerp(Color.WHITE, u))
+		_texto("Esc: volver", 21, DORADO if sobre_volver() else GRIS, Vector2(122, 855), HORIZONTAL_ALIGNMENT_LEFT)
+		_texto("A / D: cambiar de capítulo     Enter: jugar" if menu._alcanzado(menu.indice) else "Terminá el capítulo anterior para jugarlo", 21, GRIS, Vector2(size.x / 2.0, 855))
+
+	## Cuánto se jugó de la historia, arriba a la derecha.
+	func _dibujar_porcentaje() -> void:
+		var r := Rect2(size.x - 510, 110, 400, 110)
+		_panel(r, CIAN)
+		_texto("HISTORIA JUGADA", 20, Color.WHITE, r.position + Vector2(26, 47), HORIZONTAL_ALIGNMENT_LEFT)
+		_texto("%d%%" % menu._porcentaje, 32, DORADO, r.position + Vector2(374, 51), HORIZONTAL_ALIGNMENT_RIGHT)
+		draw_rect(Rect2(r.position + Vector2(26, 68), Vector2(348, 20)), VACIO)
+		draw_rect(Rect2(r.position + Vector2(29, 71), Vector2(342 * menu._porcentaje / 100.0, 14)), DORADO)
+
 	func _draw() -> void:
+		if menu.pagina == "capitulos":
+			_velo(0.55)
 		var tam := _titulo.get_size() * 1.2
 		draw_texture_rect(_titulo, Rect2(Vector2(110, 110), tam), false)
 		_texto("3D", 60, ENERGIA, Vector2(110, 270), HORIZONTAL_ALIGNMENT_LEFT)
+		if menu.pagina in ["historia", "capitulos"]:
+			_dibujar_porcentaje()
+		if menu.pagina == "capitulos":
+			_dibujar_carrusel()
+			return
 		if menu.pagina == "personajes":
 			_dibujar_personaje()
 			return
