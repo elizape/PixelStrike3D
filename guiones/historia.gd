@@ -195,7 +195,9 @@ func _guardar(cap: int, en_tramo: int) -> void:
 	archivo.load(RUTA)
 	archivo.set_value("historia", "capitulo", cap)
 	archivo.set_value("historia", "tramo", en_tramo)
-	archivo.set_value("historia", "maximo", maxi(cap, guardado().maximo))
+	var g := guardado()                                   # rejugar un capítulo no hace perder lo avanzado
+	archivo.set_value("historia", "maximo", maxi(cap, g.maximo))
+	archivo.set_value("historia", "tramo_maximo", en_tramo if cap > g.maximo else maxi(en_tramo, g.tramo_maximo) if cap == g.maximo else g.tramo_maximo)
 	archivo.save(RUTA)
 
 
@@ -204,8 +206,22 @@ static func guardado() -> Dictionary:
 	archivo.load(RUTA)
 	var cap: int = archivo.get_value("historia", "capitulo", 1)
 	var hay := cap <= Principal.CAPITULOS                 # si terminó el último, queda guardado para la versión que viene
-	return {maximo = archivo.get_value("historia", "maximo", cap), capitulo = cap if hay else Principal.CAPITULOS,
+	var maximo: int = archivo.get_value("historia", "maximo", cap)
+	var de_antes: int = archivo.get_value("historia", "tramo", 0) if cap == maximo else 0      # lo guardado antes de que existiera tramo_maximo
+	return {maximo = maximo, tramo_maximo = archivo.get_value("historia", "tramo_maximo", de_antes), capitulo = cap if hay else Principal.CAPITULOS,
 		tramo = archivo.get_value("historia", "tramo", 0) if hay else 0}
+
+
+## Cuánto se jugó de la historia, de 0 a 100: los tramos terminados sobre el total.
+static func porcentaje() -> int:
+	var g := guardado()
+	var hechos_ya := 0
+	var total := 0
+	for i in Principal.CAPITULOS:
+		var n: int = Principal.TRAMOS[i]
+		total += n
+		hechos_ya += n if i + 1 < g.maximo else mini(g.tramo_maximo, n) if i + 1 == g.maximo else 0
+	return hechos_ya * 100 / total
 
 
 ## Billetera y armas de la tienda: {cristales, compradas, equipadas = {quién: arma}, cobrados = {"capítulo:cuál": cuántos}}.

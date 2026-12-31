@@ -3,6 +3,7 @@ extends Node
 ## Arranca el juego: muestra el menú y crea el modo elegido.
 
 const CAPITULOS := 14                    # hasta dónde llega la historia
+const TRAMOS := [4, 4, 4, 3, 4, 4, 4, 2, 4, 4, 4, 4, 4, 3]      # cuántos tiene cada capítulo, para el porcentaje jugado
 
 var modo: Juego
 var menu: Menu
