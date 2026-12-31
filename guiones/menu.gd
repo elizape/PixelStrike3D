@@ -74,10 +74,17 @@ func _hacer_fotos() -> void:
 
 ## El arma que se ve en mano: en la tienda, la que está apuntada.
 func _arma_vista() -> String:
+	if pagina == "personajes":
+		return _equipada()
 	if pagina != "tienda":
 		return ""
 	var armas := Ajustes.ARMAS.keys()
-	return armas[indice - 1] if indice >= 1 and indice <= armas.size() else _tienda.equipada
+	return "" if indice == 0 else armas[indice - 1] if indice <= armas.size() else _equipada()
+
+
+## La que lleva el personaje que se está viendo; "" = la suya.
+func _equipada() -> String:
+	return _tienda.equipadas.get(PERSONAJES[elegido], "")
 
 
 func _poner_modelo() -> void:
@@ -94,6 +101,11 @@ func _poner_modelo() -> void:
 			m.material_override = negro
 
 
+## A quiénes se les puede cambiar el arma.
+static func en_tienda(quien: String) -> bool:
+	return Historia.guardado().maximo >= Ajustes.EN_TIENDA[quien]
+
+
 static func disponible(quien: String) -> bool:
 	return Historia.guardado().maximo >= Ajustes.DESBLOQUEO[quien]
 
@@ -102,10 +114,10 @@ func opciones() -> Array:
 	match pagina:
 		"inicio": return ["MODO HISTORIA", "MODO ARCADE", "TIENDA", "CONTROLES", "SONIDO", "SALIR"]
 		"tienda":
-			var lista := ["ARMA DEL PERSONAJE" + ("   [EQUIPADA]" if _tienda.equipada == "" else "")]
+			var lista := ["ARMA DEL PERSONAJE" + ("   [EQUIPADA]" if _equipada() == "" else "")]
 			for k: String in Ajustes.ARMAS:
 				var a: Dictionary = Ajustes.ARMAS[k]
-				lista.append("%s   %s" % [a.nombre, "[EQUIPADA]" if _tienda.equipada == k else "comprada" if k in _tienda.compradas else "%d cristales" % a.precio])
+				lista.append("%s   %s" % [a.nombre, "[EQUIPADA]" if _equipada() == k else "comprada" if k in _tienda.compradas else "%d cristales" % a.precio])
 			return lista + ["VOLVER"]
 		"historia":
 			var g := Historia.guardado()
@@ -149,6 +161,8 @@ func _input(evento: InputEvent) -> void:
 				_girar(1)
 			else:
 				_elegir()
+		elif pagina == "tienda" and _lienzo.flecha() != 0:
+			_girar(_lienzo.flecha())
 		elif _lienzo.apuntado() >= 0:
 			indice = _lienzo.apuntado()
 			_elegir()
@@ -163,10 +177,10 @@ func _input(evento: InputEvent) -> void:
 		_elegir()
 	elif evento.is_action_pressed("pausa") and pagina != "inicio":
 		_ir("inicio")
-	elif pagina == "personajes":
+	elif pagina in ["personajes", "tienda"] and (evento.is_action_pressed("izquierda") or evento.is_action_pressed("derecha") or evento.is_action_pressed("ui_left") or evento.is_action_pressed("ui_right")):
 		if evento.is_action_pressed("izquierda") or evento.is_action_pressed("ui_left"):
 			_girar(-1)
-		elif evento.is_action_pressed("derecha") or evento.is_action_pressed("ui_right"):
+		else:
 			_girar(1)
 	elif opciones():
 		if evento.is_action_pressed("adelante") or evento.is_action_pressed("arriba"):
@@ -178,7 +192,12 @@ func _input(evento: InputEvent) -> void:
 
 
 func _girar(paso: int) -> void:
+	var antes := elegido
 	elegido = posmod(elegido + paso, PERSONAJES.size())
+	while pagina == "tienda" and not en_tienda(PERSONAJES[elegido]):       # Byte siempre está
+		elegido = posmod(elegido + paso, PERSONAJES.size())
+	if elegido == antes:
+		return
 	_poner_modelo()
 	$Sonido.sonar(["clic"])
 
@@ -211,8 +230,8 @@ func _elegir() -> void:
 				return
 			var k: String = "" if indice == 0 else armas[indice - 1]
 			if k == "" or k in _tienda.compradas:
-				Historia.equipar(k)
-			elif not Historia.comprar(k):
+				Historia.equipar(k, PERSONAJES[elegido])
+			elif not Historia.comprar(k, PERSONAJES[elegido]):
 				$Sonido.sonar(["impacto_1"], -8.0, 0.6)
 			_tienda = Historia.tienda()
 		"historia":
@@ -261,6 +280,16 @@ class Lienzo extends Hud:
 				return i
 		return -1
 
+	## Las flechas de la tienda para cambiar de personaje: -1, 1 o 0 si el mouse no está sobre ninguna.
+	func flecha() -> int:
+		for lado: int in [-1, 1]:
+			if _caja_flecha(lado).has_point(get_local_mouse_position()):
+				return lado
+		return 0
+
+	func _caja_flecha(lado: int) -> Rect2:
+		return Rect2(925 + lado * 130 - 30, 730, 60, 60)
+
 	func _draw() -> void:
 		var tam := _titulo.get_size() * 1.2
 		draw_texture_rect(_titulo, Rect2(Vector2(110, 110), tam), false)
@@ -303,7 +332,14 @@ class Lienzo extends Hud:
 		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -22), c + Vector2(16, -6), c + Vector2(0, 22), c + Vector2(-16, -6)]), Color("82f0ff"))
 		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -22), c + Vector2(16, -6), c + Vector2(0, -2), c + Vector2(-16, -6)]), Color("d8fbff"))
 		_texto(str(menu._tienda.cristales), 34, Color.WHITE, cuadro.position + Vector2(86, 47), HORIZONTAL_ALIGNMENT_LEFT)
-		_texto("Enter: comprar o equipar     Esc: volver", 21, GRIS, Vector2(110, 850), HORIZONTAL_ALIGNMENT_LEFT)
+		_texto("Enter: comprar o equipar     A / D: cambiar de personaje     Esc: volver", 21, GRIS, Vector2(110, 850), HORIZONTAL_ALIGNMENT_LEFT)
+		var d: Dictionary = Ajustes.PERSONAJES[PERSONAJES[menu.elegido]]
+		draw_rect(Rect2(825, 735, 200, 50), Color(FONDO, 0.8))
+		_texto(d.nombre, 26, d.color, Vector2(925, 769))
+		if PERSONAJES.filter(Menu.en_tienda).size() > 1:
+			for lado: int in [-1, 1]:
+				var f := _caja_flecha(lado).get_center()
+				draw_colored_polygon(PackedVector2Array([f + Vector2(16 * lado, 0), f + Vector2(-10 * lado, -18), f + Vector2(-10 * lado, 18)]), DORADO)
 		if menu.indice > armas.size():                 # sobre VOLVER no hay nada que mostrar
 			return
 		var r := Rect2(size.x - 500, 300, 400, 480)
@@ -326,11 +362,14 @@ class Lienzo extends Hud:
 				renglon += palabra + " "
 			_texto(renglon, 17, GRIS, p + Vector2(30, y), HORIZONTAL_ALIGNMENT_LEFT)
 		elif menu.indice == 0:
-			_texto("Cada personaje usa su propia arma.", 19, Color.WHITE, p + Vector2(30, 150), HORIZONTAL_ALIGNMENT_LEFT)
+			_texto("SU PROPIA ARMA", 32, DORADO, p + Vector2(30, 100), HORIZONTAL_ALIGNMENT_LEFT)
+			_texto("Daño %.1f x %d     Cadencia %.2f s" % [d.danio, d.perdigones, d.cadencia], 19, Color.WHITE, p + Vector2(30, 150), HORIZONTAL_ALIGNMENT_LEFT)
+			_texto("Cada personaje lleva la suya.", 17, GRIS, p + Vector2(30, 200), HORIZONTAL_ALIGNMENT_LEFT)
+			_texto("Las compradas sirven para todos.", 17, GRIS, p + Vector2(30, 226), HORIZONTAL_ALIGNMENT_LEFT)
 
 
 	func _dibujar_personaje() -> void:
-		var d: Dictionary = Ajustes.PERSONAJES[PERSONAJES[menu.elegido]]
+		var d := Ajustes.con_arma(PERSONAJES[menu.elegido], menu._equipada())
 		var r := Rect2(size.x - 760, 250, 660, 470)
 		_panel(r, d.color)
 		var p := r.position
@@ -349,6 +388,8 @@ class Lienzo extends Hud:
 			_texto(barras[i][0], 21, Color.WHITE, p + Vector2(34, 130 + i * 44), HORIZONTAL_ALIGNMENT_LEFT)
 			draw_rect(Rect2(p + Vector2(230, 113 + i * 44), Vector2(390, 20)), VACIO)
 			draw_rect(Rect2(p + Vector2(233, 116 + i * 44), Vector2(384 * clampf(barras[i][1], 0, 1), 14)), d.color)
+		if menu._equipada():
+			_texto("ARMA: " + Ajustes.ARMAS[menu._equipada()].nombre, 21, DORADO, p + Vector2(626, 68), HORIZONTAL_ALIGNMENT_RIGHT)
 		_texto("ESPECIAL: " + d.especial, 23, ENERGIA, p + Vector2(34, 325), HORIZONTAL_ALIGNMENT_LEFT)
 		var y := 365.0
 		var renglon := ""

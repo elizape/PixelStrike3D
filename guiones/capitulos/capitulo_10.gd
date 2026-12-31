@@ -267,7 +267,7 @@ func _garganta() -> void:
 func _bajar_de_la_nave() -> void:
 	if jugador.nave == null:
 		return
-	var nuevo := Jugador.new("byte")
+	var nuevo := Jugador.new("byte", armas.get("byte", ""))
 	nuevo.juego = self
 	nuevo.bot = jugador.bot
 	nuevo.position = inicios[3][0]

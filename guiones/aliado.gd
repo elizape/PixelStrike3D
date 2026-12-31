@@ -23,7 +23,7 @@ static func crear(en: Historia, quien: String, lugar: Vector3) -> Aliado:
 	var a := Aliado.new()
 	a.juego = en
 	a.clave = quien
-	a.datos = Ajustes.PERSONAJES[quien]
+	a.datos = Ajustes.con_arma(quien, en.armas.get(quien, ""))
 	a.position = lugar
 	a.lado = -1.0 if en.aliados.size() % 2 else 1.0
 	en.aliados.append(a)
@@ -42,6 +42,7 @@ func _ready() -> void:
 	forma.position.y = 0.95
 	add_child(forma)
 	modelo = Modelo.new(clave)
+	modelo.poner_arma(juego.armas.get(clave, ""))
 	modelo.rotation.y = juego.jugador.modelo.rotation.y
 	add_child(modelo)
 
@@ -102,10 +103,11 @@ func ser(quien: String) -> void:
 	juego.actores.erase(clave)
 	juego.actores[quien] = self
 	clave = quien
-	datos = Ajustes.PERSONAJES[quien]
+	datos = Ajustes.con_arma(quien, juego.armas.get(quien, ""))
 	var giro := modelo.rotation.y
 	modelo.free()
 	modelo = Modelo.new(quien)
+	modelo.poner_arma(juego.armas.get(quien, ""))
 	modelo.rotation.y = giro
 	add_child(modelo)
 

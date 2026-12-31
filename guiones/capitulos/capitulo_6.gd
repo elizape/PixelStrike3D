@@ -96,7 +96,7 @@ func _charla_oru() -> void:
 	if _pipo.siguiendo == jugador:
 		_pipo.siguiendo = actores.oru
 		hechos["pipo"] = true
-		cristales += 10
+		cobrar("pipo", 10)
 		sumar_xp(200, "Pipo volvió a casa")
 		await hablar([
 			["oru", "¡PIPO! ¡Mi chiquito horrible! ¿Dónde te metiste?"],
@@ -132,7 +132,7 @@ func _charla_iri() -> void:
 		["jade", "Tranquilo, Byte. Esto es lo mío."]])
 	await hackear(5, 6.0, "RADIO DE IRI")
 	hechos["radio"] = true
-	cristales += 5
+	cobrar("radio", 5)
 	await hablar([
 		["iri", "¡Anda! Veinte cristales y mi silencio. No son de las colonias, ¿no?"],
 		["byte", "¿Se nota mucho?"],

@@ -16,6 +16,7 @@ var hud: Hud
 var sonido := Sonido.new()
 var musica := "musica_ciudad"
 var fondo := -6.0                      # más abajo de esto, se cayó del mapa
+var armas := {}                        # quién -> arma de la tienda que lleva; el que no está usa la suya
 var guardar := true                    # los tests no tocan lo guardado
 
 var xp := 0
@@ -28,6 +29,8 @@ var _partida := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if guardar:
+		armas = Historia.tienda().equipadas
 	Ajustes.registrar_teclas()
 	add_child(_escenario())
 	sonido.musica_inicial = musica
@@ -65,7 +68,7 @@ func _nueva_partida() -> void:
 
 
 func poner_jugador(quien: String, lugar: Vector3, giro: float) -> void:
-	jugador = Jugador.new(quien)
+	jugador = Jugador.new(quien, armas.get(quien, ""))
 	jugador.juego = self
 	jugador.position = lugar
 	jugador.giro = giro

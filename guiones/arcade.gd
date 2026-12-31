@@ -9,6 +9,7 @@ var record := 0
 var record_previo := 0
 var por_salir: Array[String] = []
 var total_oleada := 1
+var cristales := 0                     # los que se ganaron en esta partida
 var _espera := 0.0                     # s hasta la próxima tropa u oleada
 var _descansando := true
 var _con_powerup := -1
@@ -35,6 +36,7 @@ func _crear_hud() -> Hud:
 func _nueva_partida() -> void:
 	super()
 	oleada = 0
+	cristales = 0
 	record_previo = record
 	por_salir.clear()
 	_descansando = true
@@ -66,7 +68,12 @@ func _physics_process(dt: float) -> void:
 		_descansando = true
 		_espera = Ajustes.DESCANSO
 		jugador.vida = minf(jugador.vida_max, jugador.vida + Ajustes.CURA_OLEADA)
-		hud.avisar("Oleada superada: +10 de vida", Color("8cff96"))
+		var paga := Ajustes.CRISTALES_QUINTA if oleada % 5 == 0 else Ajustes.CRISTALES_OLEADA
+		cristales += paga
+		if guardar:
+			Historia.sumar_cristales(paga)
+		sonido.sonar(["cosas/cristal"], -4.0)
+		hud.avisar("Oleada superada: +10 de vida, +%d %s" % [paga, "cristal" if paga == 1 else "cristales"], Color("8cff96"))
 
 
 func _empezar_oleada() -> void:

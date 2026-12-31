@@ -33,8 +33,7 @@ func encontrar_chapa(de: String) -> void:
 
 
 func _cosas(cristales_: Array, corazones: Array, barriles: Array) -> void:
-	for c in cristales_:
-		Objetos.Junta.crear(self, "cristal", c)
+	cristales_en(cristales_)
 	for c in corazones:
 		Objetos.Junta.crear(self, "corazon", c)
 	for b in barriles:

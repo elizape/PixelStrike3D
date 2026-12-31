@@ -93,7 +93,7 @@ class Junta extends Node3D:
 				j.vida = minf(j.vida_max, j.vida + 30.0)
 				juego.hud.avisar("+30 de vida", Color("8cff96"))
 			"cristal":
-				juego.cristales += 1
+				juego.cobrar(Historia.lugar_de(position))
 				juego.hud.avisar("Cristal", Color("82f0ff"))
 			"chapa":
 				juego.chapas += 1

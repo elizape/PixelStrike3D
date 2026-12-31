@@ -37,6 +37,13 @@ const ARMAS := {
 }
 ## Capítulo al que hay que llegar en la historia para usar a cada uno en el arcade.
 const DESBLOQUEO := {byte = 1, jade = 3, kratos = 5, bellum = 12, ferox = 14}
+## Capítulo al que hay que llegar para equipar a cada uno en la tienda: no se muestra a nadie antes de conocerlo.
+const EN_TIENDA := {byte = 1, jade = 3, kratos = 5, bellum = 10, ferox = 10}
+## Lo que dispara la nave, la maneje quien la maneje y lleve el arma que lleve.
+const CANON_NAVE := {danio = 10.0, cadencia = 0.32, bala = [75.0, 3.0], forma = "fusil", perdigones = 1, abanico = 0.0}
+## Cristales por superar una oleada del arcade. Cada quinta oleada paga más. (Comprar todo cuesta 230.)
+const CRISTALES_OLEADA := 1
+const CRISTALES_QUINTA := 3
 const BOLA_RADIO := 3.2            # la bola de fuego de Kratos explota
 const ESPADAZO_RADIO := 7.5
 const ESPADAZO_DANIO := 55.0
@@ -154,6 +161,11 @@ const TECLAS := {
 	relevar = KEY_TAB, linterna = KEY_F, gancho = KEY_Q, despacio = KEY_SHIFT,
 	arriba = KEY_UP, abajo = KEY_DOWN,
 }
+
+
+## Los números de un personaje con un arma de la tienda en la mano ("" = la suya).
+static func con_arma(quien: String, arma: String) -> Dictionary:
+	return PERSONAJES[quien].merged(ARMAS[arma].tiro, true) if ARMAS.has(arma) else PERSONAJES[quien]
 
 
 static func registrar_teclas() -> void:

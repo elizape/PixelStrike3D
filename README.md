@@ -5,6 +5,8 @@ Pixel Strike en tercera persona, hecho en Godot 4.8 con GDScript. Tiene dos modo
 - **Historia:** las tres partes completas (capítulos 1 a 14). El progreso se guarda en cada punto de control y se puede elegir cualquier capítulo ya alcanzado.
 - **Arcade:** oleadas sin fin en un cruce de Nova Baires, con Byte y los personajes que se desbloquean en la historia: Jade (al terminar el capítulo 2), Kratos (4), Bellum (11) y Ferox (13).
 
+Con los cristales que se juntan se compran armas en la **Tienda** del menú. Cada personaje lleva la suya, en los dos modos; en la nave siempre se dispara con el cañón de la nave. En la historia cada cristal se cobra una sola vez, y en el arcade cada oleada superada paga 1 (3 cada cinco oleadas).
+
 ![El mercado de Nova Baires, en el capítulo 1](docs/captura.png)
 
 ## Cómo correrlo
@@ -136,6 +138,7 @@ godot --headless --path . --fixed-fps 60 -s pruebas/capitulo1.gd           # un 
 godot --headless --path . --fixed-fps 60 -s pruebas/historia.gd -- 7 1       # un bot juega el capítulo 7 desde el punto de control 1
 godot --headless --path . -s pruebas/audio.gd                              # existen todos los sonidos que se nombran
 godot --headless --path . --fixed-fps 60 -s pruebas/teclas.gd              # teclas y clics: menús, los dos modos y reintentar
+godot --headless --path . --fixed-fps 60 -s pruebas/tienda.gd              # compras, un arma por personaje y cristales
 ```
 
-`pruebas/vitrina.gd`, `pruebas/retratos.gd` y `pruebas/cine.gd` sacan fotos de los personajes y de la introducción; esas necesitan ventana.
+`pruebas/vitrina.gd`, `pruebas/vista_tienda.gd`, `pruebas/retratos.gd` y `pruebas/cine.gd` sacan fotos de los personajes, la tienda y la introducción; esas necesitan ventana.

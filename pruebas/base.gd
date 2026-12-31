@@ -10,6 +10,23 @@ func revisar(bien: bool, que: String) -> void:
 	print(("ok    " if bien else "FALLA ") + que)
 
 
+## Lo guardado por quien juega no se toca: se aparta al empezar y se devuelve al final.
+var _apartado := {}
+func apartar() -> void:
+	for ruta in [Historia.RUTA, Arcade.RUTA_RECORD, Sonido.RUTA]:
+		if FileAccess.file_exists(ruta):
+			_apartado[ruta] = FileAccess.get_file_as_bytes(ruta)
+			DirAccess.remove_absolute(ruta)
+
+
+func devolver() -> void:
+	for ruta in [Historia.RUTA, Arcade.RUTA_RECORD, Sonido.RUTA]:
+		if FileAccess.file_exists(ruta):
+			DirAccess.remove_absolute(ruta)
+		if _apartado.has(ruta):
+			FileAccess.open(ruta, FileAccess.WRITE).store_buffer(_apartado[ruta])
+
+
 func terminar() -> void:
 	print("FALLAS: %d" % fallas)
 	quit(fallas)

@@ -37,12 +37,9 @@ var _temblor_total := 1.0
 var _fuerza := 0.0
 
 
-func _init(quien := "byte") -> void:
+func _init(quien := "byte", arma := "") -> void:
 	clave = quien
-	datos = Ajustes.PERSONAJES[quien]
-	var arma: String = Historia.tienda().equipada
-	if Ajustes.ARMAS.has(arma):
-		datos = datos.merged(Ajustes.ARMAS[arma].tiro, true)
+	datos = Ajustes.con_arma(quien, arma)
 	vida_max = datos.vida
 	vida = vida_max
 	modelo = Modelo.new(quien)
@@ -172,6 +169,7 @@ func _physics_process(dt: float) -> void:
 ## Pilotear: W y S suben y bajan, A y D van a los costados. Lo que se mueve es el espacio.
 func subir_a_la_nave(donde: AABB) -> void:
 	ventana = donde
+	datos = datos.merged(Ajustes.CANON_NAVE, true)
 	modelo.visible = false
 	collision_mask = 0
 	nave = MeshInstance3D.new()

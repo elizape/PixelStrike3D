@@ -5,18 +5,9 @@ extends "res://pruebas/base.gd"
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	carpeta = args[0] if args.size() > 0 else ""
-	# Lo guardado por quien juega no se toca: se aparta y se devuelve al final
-	var apartado := {}
-	for ruta in [Historia.RUTA, Arcade.RUTA_RECORD, Sonido.RUTA]:
-		if FileAccess.file_exists(ruta):
-			apartado[ruta] = FileAccess.get_file_as_bytes(ruta)
-			DirAccess.remove_absolute(ruta)
+	apartar()
 	await _probar()
-	for ruta in [Historia.RUTA, Arcade.RUTA_RECORD, Sonido.RUTA]:
-		if FileAccess.file_exists(ruta):
-			DirAccess.remove_absolute(ruta)
-		if apartado.has(ruta):
-			FileAccess.open(ruta, FileAccess.WRITE).store_buffer(apartado[ruta])
+	devolver()
 	terminar()
 
 

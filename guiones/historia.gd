@@ -26,11 +26,7 @@ var objetivo := ""
 var marca = null                       # Vector3 al que apunta el rombo, o null
 var jefe: Enemigo
 var reloj := 0.0
-var cristales := 0:
-	set(v):
-		if v > cristales and guardar:
-			sumar_cristales(v - cristales)       # lo que se junta va a la billetera de la tienda
-		cristales = v
+var cristales := 0                     # los de este capítulo que ya se cobraron
 var chapas := 0
 var muertes := 0
 var hechos := {}
@@ -99,6 +95,8 @@ func _ready() -> void:
 	add_child(_camara_cine)
 	escala = Ajustes.escala(con_escala)
 	sonido.alias = banda.get("alias", {})
+	for cuantos: int in _cobrados().values():
+		cristales += cuantos
 	musica = _de_banda("tramos", tramo) if tramo or not con_intro else banda.intro
 	super()
 	_hornear()
@@ -210,12 +208,16 @@ static func guardado() -> Dictionary:
 		tramo = archivo.get_value("historia", "tramo", 0) if hay else 0}
 
 
-## Billetera y armas de la tienda: {cristales, compradas, equipada ("" = la del personaje)}.
+## Billetera y armas de la tienda: {cristales, compradas, equipadas = {quién: arma}, cobrados = {"capítulo:cuál": cuántos}}.
 static func tienda() -> Dictionary:
 	var archivo := ConfigFile.new()
 	archivo.load(RUTA)
+	var de_antes := {}                                    # la primera tienda guardaba una sola arma para todos
+	if archivo.get_value("tienda", "equipada", ""):
+		for q: String in Ajustes.PERSONAJES:
+			de_antes[q] = archivo.get_value("tienda", "equipada")
 	return {cristales = archivo.get_value("tienda", "cristales", 0), compradas = archivo.get_value("tienda", "compradas", []),
-		equipada = archivo.get_value("tienda", "equipada", "")}
+		equipadas = archivo.get_value("tienda", "equipadas", de_antes), cobrados = archivo.get_value("tienda", "cobrados", {})}
 
 
 static func _guardar_tienda(t: Dictionary) -> void:
@@ -231,19 +233,49 @@ static func sumar_cristales(n: int) -> void:
 	_guardar_tienda({cristales = t.cristales + n})
 
 
+## Los cristales de este capítulo que ya se cobraron. En las pruebas, ninguno.
+func _cobrados() -> Dictionary:
+	var todos: Dictionary = tienda().cobrados if guardar else {}
+	var estos := {}
+	for id: String in todos:
+		if id.begins_with("%d:" % numero):
+			estos[id] = todos[id]
+	return estos
+
+
+static func lugar_de(p: Vector3) -> String:
+	return "%d,%d,%d" % [roundi(p.x), roundi(p.y), roundi(p.z)]
+
+
+## Suma cristales a la billetera, una sola vez por cada `cual` aunque el tramo se vuelva a jugar.
+func cobrar(cual: String, cuantos := 1) -> void:
+	if guardar:
+		var t := tienda()
+		var id := "%d:%s" % [numero, cual]
+		if t.cobrados.has(id):
+			return
+		t.cobrados[id] = cuantos
+		_guardar_tienda({cristales = t.cristales + cuantos, cobrados = t.cobrados})
+	cristales += cuantos
+
+
 ## Compra y equipa; false si ya estaba comprada o no alcanzan los cristales.
-static func comprar(arma: String) -> bool:
+static func comprar(arma: String, quien: String) -> bool:
 	var t := tienda()
 	var precio: int = Ajustes.ARMAS[arma].precio
 	if arma in t.compradas or t.cristales < precio:
 		return false
 	t.compradas.append(arma)
-	_guardar_tienda({cristales = t.cristales - precio, compradas = t.compradas, equipada = arma})
+	_guardar_tienda({cristales = t.cristales - precio, compradas = t.compradas})
+	equipar(arma, quien)
 	return true
 
 
-static func equipar(arma: String) -> void:
-	_guardar_tienda({equipada = arma})
+## Cada personaje lleva la suya; "" = la propia.
+static func equipar(arma: String, quien: String) -> void:
+	var equipadas: Dictionary = tienda().equipadas
+	equipadas[quien] = arma
+	_guardar_tienda({equipadas = equipadas})
 
 
 func _physics_process(dt: float) -> void:
@@ -698,6 +730,8 @@ func vestir(nodo: Node3D, que: String) -> void:
 	nodo.modelo = Modelo.new(que)
 	nodo.modelo.rotation.y = giro
 	nodo.add_child(nodo.modelo)
+	if "clave" in nodo:
+		nodo.modelo.poner_arma(armas.get(nodo.clave, ""))
 	nodo.modelo.desarmar(sin)
 
 
@@ -834,8 +868,10 @@ func corazones(lugares: Array) -> void:
 
 
 func cristales_en(lugares: Array) -> void:
-	for c in lugares:
-		Objetos.Junta.crear(self, "cristal", c)
+	var ya := _cobrados()
+	for c: Vector3 in lugares:
+		if not ya.has("%d:%s" % [numero, lugar_de(c)]):          # los que ya se juntaron no vuelven a aparecer
+			Objetos.Junta.crear(self, "cristal", c)
 
 
 func barriles(lugares: Array) -> void:

@@ -1,6 +1,7 @@
 extends "res://pruebas/base.gd"
 ## Un jugador automático juega un capítulo: va adonde marca el rombo, usa lo que haya y pelea.
 ## godot --headless --path . --fixed-fps 60 -s pruebas/historia.gd -- capítulo [tramo inicial] [semilla] [carpeta para capturas] [intro]
+## Con ARMA=escopeta adelante, todos llevan esa arma de la tienda.
 
 var juego: Historia
 var _t_e := 0.0
@@ -22,6 +23,9 @@ func _initialize() -> void:
 	carpeta = args[3] if args.size() > 3 else ""
 	juego.con_intro = args.size() > 4
 	juego.guardar = false
+	if OS.get_environment("ARMA"):                        # todos con esa arma de la tienda
+		for q: String in Ajustes.PERSONAJES:
+			juego.armas[q] = OS.get_environment("ARMA")
 	root.add_child(juego)
 	await process_frame
 	juego.jugador.bot = mando
