@@ -40,9 +40,13 @@ var _fuerza := 0.0
 func _init(quien := "byte") -> void:
 	clave = quien
 	datos = Ajustes.PERSONAJES[quien]
+	var arma: String = Historia.tienda().equipada
+	if Ajustes.ARMAS.has(arma):
+		datos = datos.merged(Ajustes.ARMAS[arma].tiro, true)
 	vida_max = datos.vida
 	vida = vida_max
 	modelo = Modelo.new(quien)
+	modelo.poner_arma(arma)
 
 
 func _ready() -> void:
