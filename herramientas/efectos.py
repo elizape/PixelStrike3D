@@ -1,7 +1,7 @@
 """Fabrica voces, bestias, armas, pasos y ambientes. python herramientas/efectos.py
 
 Las voces salen de un zumbido (la garganta) que pasa por tres resonancias (la boca), que es lo que distingue una A de una O.
-Los personajes no dicen palabras: en los diálogos balbucean sílabas, como en los juegos de 16 bits.
+En los diálogos no hay voces: suena un teclado mientras aparece el texto (ver teclado.py).
 """
 import sys
 from concurrent.futures import ProcessPoolExecutor

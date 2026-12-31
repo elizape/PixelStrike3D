@@ -18,10 +18,8 @@ func _initialize() -> void:
 	for t in Ajustes.ENEMIGOS.keys() + Ajustes.JEFES.keys():
 		for q in ["aviso", "ataque_1", "ataque_2", "dolor_1", "dolor_2", "muerte", "grunido_1", "grunido_2"]:
 			if Sonido.cargar("bestias/%s_%s" % [t, q]) == null: print("sin voz ", t); break
-	for q in Retratos.GENTE:
-		if not Sonido.HABLA.has(q): revisar(false, "sin habla " + q)
-	for h in Sonido.HABLA.values():
-		revisar(Sonido.cargar("voces/habla_%s_8" % h[0]) != null, h[0]) if Sonido.cargar("voces/habla_%s_8" % h[0]) == null else null
+	for t in range(1, 11).map(str) + ["espacio"]:
+		if Sonido.cargar("cosas/teclado_" + t) == null: revisar(false, "teclado " + t)
 	for q in Ajustes.PERSONAJES:
 		for x in ["voces/%s_dolor_3", "voces/%s_esfuerzo_2", "voces/%s_especial", "voces/%s_muerte", "armas/esp_%s"]:
 			if Sonido.cargar(x % q) == null: revisar(false, x % q)

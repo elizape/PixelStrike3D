@@ -28,15 +28,6 @@ const BANDAS := {
 	14: {intro = "abaddon", tramos = ["abaddon", "boca", "misterio"], alias = {musica_ciudad = "abaddon", musica_jefe = "boca", musica_menu = "epilogo"}, jefe = "malgar", ambiente = ["mercado", "viento", "lava"]},
 }
 
-## Cómo balbucea cada uno en los diálogos: [voz, tono]
-const HABLA := {
-	byte = ["joven", 1.0], jade = ["mujer", 1.0], kratos = ["demonio", 1.0], vorr = ["khar", 1.35], central = ["mujer", 0.92], bellum = ["duro", 1.0],
-	ferox = ["vendedor", 1.12], vecina = ["vieja", 1.0], nave = ["robot", 1.1], tuk = ["khar", 1.0], iri = ["nene", 1.0], mon = ["khar", 0.88], vecino = ["hombre", 1.05],
-	oru = ["vieja", 0.85], guardia = ["khar", 0.82], drax = ["khar", 0.72], sarn = ["susurro", 1.25], brandt = ["grave", 1.0], klein = ["vendedor", 0.95],
-	skarn = ["demonio", 1.35], malgar = ["bestia", 1.0], vieja = ["vieja", 0.78], demonio = ["demonio", 1.12], demonio_2 = ["demonio", 0.94], civil_1 = ["hombre", 1.0],
-	civil_2 = ["mujer", 1.06], civil_3 = ["joven", 0.94], voz = ["susurro", 0.86], sombra = ["bestia", 1.25],
-}
-
 const DISPAROS := {fusil = ["rifle_1", "rifle_4", "rifle_5"], pistola = ["armas/pistola", 3], perdigon = ["armas/escopeta", 3], disco = ["armas/disco", 3], bola = ["armas/bola", 3],
 	plasma = ["armas/plasma", 3], laser = ["armas/laser"], fuego = ["fuego_1", "fuego_2", "fuego_3"], acido = ["fuego_1", "fuego_2"]}
 
@@ -50,7 +41,6 @@ var tema := ""
 var suelo := "paso"
 var _sueltos: Array[AudioStreamPlayer] = []
 var _lugares: Array[AudioStreamPlayer3D] = []
-var _voz := AudioStreamPlayer.new()
 var _musicas: Array[AudioStreamPlayer] = [AudioStreamPlayer.new(), AudioStreamPlayer.new()]
 var _cual := 0
 var _ambientes: Array[AudioStreamPlayer] = [AudioStreamPlayer.new(), AudioStreamPlayer.new()]
@@ -118,8 +108,6 @@ func _ready() -> void:
 		p.panning_strength = 0.8
 		add_child(p)
 		_lugares.append(p)
-	_voz.bus = "Voces"
-	add_child(_voz)
 	for p in _musicas:
 		p.bus = "Musica"
 		add_child(p)
@@ -293,13 +281,9 @@ func persona(quien: String, que: String, volumen_ := -5.0) -> void:
 	sonar(varios(base, n) if n else [base], volumen_, 1.0, "Voces")
 
 
-## Una sílaba de alguien que habla.
-func silaba(quien: String, animo := 1.0, volumen_ := -8.0) -> void:
-	var h: Array = HABLA.get(quien, ["hombre", 1.0])
-	_voz.stream = cargar("voces/habla_%s_%d" % [h[0], randi_range(1, 8)])
-	_voz.volume_db = volumen_
-	_voz.pitch_scale = h[1] * animo * randf_range(0.93, 1.07)
-	_voz.play()
+## Una tecla, mientras se escribe lo que dice alguien. El espacio suena más grave.
+func teclear(espacio := false, volumen_ := -8.0) -> void:
+	sonar(["cosas/teclado_espacio" if espacio else "cosas/teclado_%d" % randi_range(1, 10)], volumen_ + randf_range(-2.0, 0.5), randf_range(0.95, 1.06), "Voces")
 
 
 ## Los pasos: van según lo que se avanzó. Devuelve lo que falta para el próximo.

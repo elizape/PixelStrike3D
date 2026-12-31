@@ -9,7 +9,7 @@ var _letras := 0.0
 var _t_fundido := 0.0
 var _radio: Array = []                 # [quién, texto, s que quedan]
 var _dicho := 0                        # letras de la radio que ya sonaron
-var _t_silaba := 0.0
+var _t_tecla := 0.0
 var _objetivo := ""
 var _t_objetivo := 0.0
 
@@ -33,11 +33,11 @@ func _process(dt: float) -> void:
 			_radio = []
 
 
-## Balbucea mientras aparecen las letras. Pregunta: termina más agudo. Mayúsculas: grita.
+## Suena un teclado mientras aparecen las letras.
 func _hablar(dt: float) -> void:
 	var h: Historia = juego
-	_t_silaba -= dt
-	if _t_silaba > 0.0:
+	_t_tecla -= dt
+	if _t_tecla > 0.0:
 		return
 	var linea: Array = []
 	var por := 0
@@ -50,18 +50,8 @@ func _hablar(dt: float) -> void:
 		_dicho += 5
 	if linea.is_empty() or por >= linea[1].length():
 		return
-	var texto: String = linea[1]
-	var letra := texto[por]
-	_t_silaba = 0.105
-	if letra in " .,;:¿?¡!«»…-":
-		_t_silaba = 0.05
-		return
-	var animo := 1.0
-	if texto.length() - por < 9 and texto.ends_with("?"):
-		animo = 1.16
-	elif texto == texto.to_upper():
-		animo = 1.2
-	h.sonido.silaba(linea[0], animo, (-6.0 if animo < 1.2 else -2.0) if h.estado == Juego.DIALOGO else -12.0)
+	_t_tecla = randf_range(0.055, 0.105)                  # nadie escribe parejo
+	h.sonido.teclear(linea[1][por] == " ", -9.0 if h.estado == Juego.DIALOGO else -15.0)
 
 
 ## Pantalla en negro un instante, para cambiar de lugar.

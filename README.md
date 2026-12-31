@@ -130,6 +130,7 @@ godot --headless --path . --export-release Linux exportar/PixelStrike3D.x86_64
 | `guiones/hud*.gd`, `efectos.gd` | Interfaz y partículas |
 | `guiones/sonido.gd` | Música por capas, ambientes, voces y volúmenes. Arriba está la tabla de qué suena en cada capítulo |
 | `herramientas/musica.py`, `efectos.py` | Fabrican la música y los sonidos nuevos (`sonidos/*/*.ogg`). Necesitan Python con `numpy` y `scipy`, y `ffmpeg` |
+| `herramientas/teclado.py` | Corta en teclas sueltas la grabación que suena en los diálogos ([Clicking keyboard ASMR](https://pixabay.com/es/sound-effects/pel%C3%ADculas-y-efectos-especiales-clicking-keyboard-asmr-sfx-356115/), de Pixabay) |
 
 ## Pruebas
 
