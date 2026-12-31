@@ -68,6 +68,22 @@ var _t_toma := 0.0
 var _con_toma := false
 
 
+var banda: Dictionary:
+	get: return Sonido.BANDAS[numero]
+
+
+## El último de la lista vale para los tramos que siguen.
+func _de_banda(que: String, i: int) -> String:
+	var lista: Array = banda[que]
+	return lista[mini(i, lista.size() - 1)]
+
+
+func hay_pelea() -> bool:
+	if is_instance_valid(jefe):
+		return jefe.tipo != "malgar" or jefe.fase > 1
+	return super()
+
+
 func _crear_hud() -> Hud:
 	return HudHistoria.new()
 
@@ -78,6 +94,8 @@ func _ready() -> void:
 	_camara_cine.fov = 55
 	add_child(_camara_cine)
 	escala = Ajustes.escala(con_escala)
+	sonido.alias = banda.get("alias", {})
+	musica = _de_banda("tramos", tramo) if tramo or not con_intro else banda.intro
 	super()
 	_hornear()
 	_contar.call_deferred()
@@ -125,12 +143,18 @@ func rumbo_a(desde: Vector3, destino: Vector3) -> Vector3:
 
 func _contar() -> void:
 	empezo = tramo
+	sonido.suelo = banda.get("suelo", "paso")
+	sonido.poner_ambiente(_de_banda("ambiente", tramo))
 	if tramo == 0 and con_intro:
 		await _intro()
 	for i in range(tramo, tramos.size()):
 		tramo = i
 		_guardar(numero, i)
+		musica = _de_banda("tramos", i)
+		sonido.poner_musica(musica)
+		sonido.poner_ambiente(_de_banda("ambiente", i))
 		if i > 0:
+			sonido.sonar(["cosas/control"], -8.0)
 			hud.avisar("Punto de control", Color("82f0ff"))
 		await tramos[i].call()
 	await _cierre()
@@ -139,6 +163,8 @@ func _contar() -> void:
 	if guardar:
 		nuevos = Ajustes.DESBLOQUEO.keys().filter(func(q): return Ajustes.DESBLOQUEO[q] > antes and Ajustes.DESBLOQUEO[q] <= numero + 1)
 	estado = VICTORIA
+	if nuevos:
+		sonido.sonar(["cosas/desbloqueo"], -3.0)
 	hud.t_estado = 0.0
 	objetivo = ""
 	marca = null
@@ -322,7 +348,7 @@ func relevar(a := "") -> bool:
 	jugador.bot = viejo.bot
 	reserva.erase(nuevo)
 	Efectos.onda(mundo, jugador.global_position + Vector3.UP * 0.3, jugador.datos.color, 3.0)
-	sonido.sonar(["clic"], -4.0, 1.3)
+	sonido.sonar(["cosas/relevo"], -5.0)
 	return true
 
 
@@ -418,7 +444,7 @@ func dar_orden() -> bool:
 	if a == null:
 		return false
 	o.dada = true
-	sonido.sonar(["clic"], -4.0, 0.8)
+	sonido.sonar(["cosas/orden"], -5.0)
 	hud.avisar("%s: ¡voy!" % Retratos.nombre(o.quien), Ajustes.PERSONAJES[o.quien].color)
 	_cumplir(o, a)
 	return true
@@ -791,9 +817,10 @@ func pelear(quien: Jefe, presentacion: Array, fases := []) -> void:
 	await esperar(0.6)
 	actores[quien.tipo] = quien
 	mirarse(quien)
+	quien.gritar("aviso", 0.0)
+	sonido.poner_musica(banda.get("jefe", "musica_jefe"))
 	await hablar(presentacion)
 	quien.quieto = false
-	sonido.poner_musica("musica_jefe")
 	for f: Array in fases:
 		await hasta(func(): return not is_instance_valid(jefe) or not jefe.vivo or jefe.vida <= jefe.vida_max * f[0])
 		if not is_instance_valid(jefe) or not jefe.vivo:
@@ -806,6 +833,7 @@ func pelear(quien: Jefe, presentacion: Array, fases := []) -> void:
 		else:
 			await hablar(f[1])
 		jefe.fase += 1
+		jefe.gritar("aviso", 0.0)
 		jefe.quieto = false
 		jugador.vida = minf(jugador.vida_max, jugador.vida + 25.0)
 		Peligro.onda(self, jefe.global_position, 20.0, jefe.datos.danio)
@@ -957,6 +985,7 @@ func _soltar_toma() -> void:
 
 
 func _process(dt: float) -> void:
+	super(dt)
 	if estado == IMPULSO:
 		impulso_ahora[2] -= dt
 		if impulso_ahora[2] <= 0.0:
@@ -1003,7 +1032,7 @@ func _entrada(evento: InputEvent) -> bool:
 	if estado == HACKEO:
 		for a: String in Hackeo.ACCIONES:
 			if evento.is_action_pressed(a):
-				sonido.sonar(["clic"], -6.0, 1.0 + hackeo.indice * 0.1 if hackeo.apretar(a) else 0.5)
+				sonido.sonar(["cosas/bien"] if hackeo.apretar(a) else ["cosas/mal"], -6.0, 1.0 + hackeo.indice * 0.08)
 				if hackeo.completo():
 					hackeo_listo.emit()
 				return true

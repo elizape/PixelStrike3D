@@ -17,6 +17,7 @@ var bot := Callable()                  # los tests manejan al jugador con esto
 
 var modelo: Modelo
 var camara := Camera3D.new()
+var _paso := 1.0
 var desarmado := false                 # paseando: no dispara ni usa la especial
 var nave: MeshInstance3D               # si está puesta, vuela en vez de caminar
 var ventana := AABB()                  # por dónde puede volar
@@ -125,7 +126,8 @@ func _physics_process(dt: float) -> void:
 		esquivando = Ajustes.ESQUIVE_DURACION
 		espera_esquive = Ajustes.ESQUIVE_ESPERA
 		_dir_esquive = hacia.normalized() if hacia.length() > 0.1 else Vector3.FORWARD.rotated(Vector3.UP, giro)
-		juego.sonido.sonar(["esquive"], -8.0, 1.3)
+		juego.sonido.sonar(["esquive"], -10.0, 1.3)
+		juego.sonido.persona(clave, "esfuerzo", -8.0)
 	if not _corrida.is_empty():
 		_correr_estampida(dt)
 		_apuntar_camara(false, dt)
@@ -156,7 +158,10 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	Juego.subir_escalon(self, hacia)
 	modelo.inclinacion = lerpf(modelo.inclinacion, altura if m.apuntar or _combate > 0.0 else 0.0, minf(1.0, dt * 14.0))
-	modelo.animar(dt, Vector2(velocity.x, velocity.z).length(), datos.velocidad)
+	var anda := Vector2(velocity.x, velocity.z).length()
+	modelo.animar(dt, anda, datos.velocidad)
+	if is_on_floor() and esquivando <= 0.0:
+		_paso = juego.sonido.paso(_paso, anda * dt, 2.2, "", null, -12.0 if anda > 4.0 else -20.0)
 	_apuntar_camara(m.apuntar, dt)
 
 
@@ -182,8 +187,9 @@ func enganchar(a: Argolla) -> void:
 	_cable.mesh.size = Vector3(0.05, 0.05, 1)
 	_cable.material_override = Efectos.luz(Color("ffcf4a"))
 	juego.mundo.add_child(_cable)
-	juego.sonido.sonar(["rifle_5"], -8.0, 0.6)
-	juego.sonido.sonar(["esquive"], -6.0, 1.5)
+	juego.sonido.sonar(["cosas/gancho"], -3.0)
+	juego.sonido.en(a.global_position, ["cosas/engancha"], 0.0)
+	juego.sonido.persona(clave, "esfuerzo", -8.0)
 
 
 func _colgar(dt: float) -> void:
@@ -311,12 +317,14 @@ func _disparar() -> void:
 	Efectos.fogonazo(juego.mundo, s[0] + s[1] * 0.9, Color("ffb52e"))
 	modelo.retroceso = 1.0
 	altura = minf(0.8, altura + 0.004)
-	juego.sonido.sonar(["rifle_1", "rifle_4", "rifle_5"], -11.0)
+	juego.sonido.disparo(datos.forma if not nave else "plasma", null, -11.0 if datos.forma == "fusil" else -6.0)
 	juego.ruido(global_position, 26.0)
 
 
 func _especial() -> void:
 	energia = 0.0
+	juego.sonido.persona(clave, "especial", -2.0)
+	juego.sonido.sonar(["armas/esp_" + clave], -2.0)
 	match clave:
 		"byte": _tiro_strike()
 		"jade": _pulso()
@@ -342,7 +350,6 @@ func _espadazo() -> void:
 	Efectos.onda(juego.mundo, global_position + Vector3.UP * 0.8, Color("ff5a3c"), Ajustes.ESPADAZO_RADIO)
 	modelo.retroceso = 1.5
 	sacudir(16.0)
-	juego.sonido.sonar(["especial"], -6.0, 0.7)
 
 
 ## Jade: borra las balas enemigas y aturde a los que están cerca.
@@ -355,14 +362,12 @@ func _pulso() -> void:
 			e.aturdir(Ajustes.PULSO_ATURDE)
 	Efectos.onda(juego.mundo, global_position + Vector3.UP * 0.8, Color("8cff96"), Ajustes.PULSO_RADIO)
 	sacudir(10.0)
-	juego.sonido.sonar(["especial"], -8.0, 1.8)
 
 
 ## Bellum: una cúpula que frena balas y no deja entrar a nadie.
 func _muralla() -> void:
 	Muralla.crear(juego, global_position)
 	sacudir(12.0)
-	juego.sonido.sonar(["especial"], -6.0, 0.9)
 
 
 ## Ferox: atraviesa corriendo a los enemigos más cercanos, sin recibir daño.
@@ -373,8 +378,6 @@ func _estampida() -> void:
 	if _corrida.is_empty():
 		energia = Ajustes.ENERGIA_MAX          # no había a quién: no se gasta
 		juego.hud.avisar("No hay enemigos cerca", Color("ff6a5a"))
-	else:
-		juego.sonido.sonar(["especial"], -6.0, 1.6)
 
 
 func _correr_estampida(dt: float) -> void:
@@ -408,7 +411,6 @@ func _tiro_strike() -> void:
 	Efectos.fogonazo(juego.mundo, s[0] + s[1], Color("6af0ff"))
 	modelo.retroceso = 1.5
 	sacudir(14.0)
-	juego.sonido.sonar(["especial"], -6.0, 1.4)
 
 
 func recibir_danio(cantidad: float, desde: Vector3) -> void:
@@ -418,6 +420,8 @@ func recibir_danio(cantidad: float, desde: Vector3) -> void:
 	vida = maxf(0.0, vida - cantidad)
 	modelo.destello()
 	sacudir(cantidad)
+	juego.sonido.sonar(Sonido.varios("cosas/golpe", 3), -5.0, 0.85)
+	juego.sonido.persona(clave, "dolor" if vida > 0.0 else "muerte", -3.0)
 	juego.golpe_recibido(desde)
 	if antes > Ajustes.VIDA_CRITICA and vida <= Ajustes.VIDA_CRITICA and vida > 0.0:
 		juego.sonido.sonar(["latido"], 0.0)

@@ -36,7 +36,7 @@ func _mercado() -> void:
 	_pipo = Gente.Cachorro.crear(self, Vector3(20, 0.05, 71))
 	Interactivo.crear(_pipo, Vector3.ZERO, "llamar a Pipo", func():
 		_pipo.siguiendo = jugador
-		sonido.sonar(["zyrak"], -6.0, 1.9)
+		sonido.sonar(["bestias/zyrak_dolor_1"], -6.0, 1.7)
 		hud.avisar("Pipo te sigue", Color("4affa8")))
 	cristales_en([Vector3(-28, 0, 52), Vector3(-16, 0, 72), Vector3(18, 0, 74), Vector3(-9, 4, 48), Vector3(-29, -4, 77), Vector3(28, 0, 42), Vector3(-28, 0, 42), Vector3(10, 0, 32)])
 	await hablar([

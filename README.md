@@ -100,7 +100,7 @@ godot --headless --path . --export-release Linux exportar/PixelStrike3D.x86_64
 | Tab | Relevarse con otro del equipo (desde el capítulo 5) |
 | F | Dar una orden a un compañero, o la linterna |
 | Shift | Caminar despacio, sin hacer ruido |
-| M o Esc | Pausa (desde ahí, R reinicia o vuelve al punto de control, y T sale al menú) |
+| M o Esc | Pausa y volúmenes (desde ahí, R reinicia o vuelve al punto de control, y T sale al menú) |
 | F11 | Pantalla completa |
 
 ## Dónde está cada cosa
@@ -124,7 +124,9 @@ godot --headless --path . --export-release Linux exportar/PixelStrike3D.x86_64
 | `guiones/infierno.gd`, `abaddon.gd` | Las piezas de los mapas de Abaddon y sus personajes |
 | `guiones/interactivo.gd`, `objetos.gd` | Lo que se usa con E, barriles, corazones, cristales, chapas y persianas |
 | `guiones/capitulos/` | Por capítulo: el guion, el mapa y las escenas |
-| `guiones/hud*.gd`, `efectos.gd`, `sonido.gd` | Interfaz, partículas y audio |
+| `guiones/hud*.gd`, `efectos.gd` | Interfaz y partículas |
+| `guiones/sonido.gd` | Música por capas, ambientes, voces y volúmenes. Arriba está la tabla de qué suena en cada capítulo |
+| `herramientas/musica.py`, `efectos.py` | Fabrican la música y los sonidos nuevos (`sonidos/*/*.ogg`). Necesitan Python con `numpy` y `scipy`, y `ffmpeg` |
 
 ## Pruebas
 
@@ -132,6 +134,7 @@ godot --headless --path . --export-release Linux exportar/PixelStrike3D.x86_64
 godot --headless --path . --fixed-fps 60 -s pruebas/bot.gd -- 120 jade     # un bot juega 120 s al arcade con Jade
 godot --headless --path . --fixed-fps 60 -s pruebas/capitulo1.gd           # un bot termina el capítulo 1
 godot --headless --path . --fixed-fps 60 -s pruebas/historia.gd -- 7 1       # un bot juega el capítulo 7 desde el punto de control 1
+godot --headless --path . -s pruebas/audio.gd                              # existen todos los sonidos que se nombran
 godot --headless --path . --fixed-fps 60 -s pruebas/teclas.gd              # teclas y clics: menús, los dos modos y reintentar
 ```
 

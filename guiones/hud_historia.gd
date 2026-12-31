@@ -8,6 +8,8 @@ var t_plano := 0.0
 var _letras := 0.0
 var _t_fundido := 0.0
 var _radio: Array = []                 # [quién, texto, s que quedan]
+var _dicho := 0                        # letras de la radio que ya sonaron
+var _t_silaba := 0.0
 var _objetivo := ""
 var _t_objetivo := 0.0
 
@@ -20,6 +22,9 @@ func _process(dt: float) -> void:
 	if h.objetivo != _objetivo:
 		_objetivo = h.objetivo
 		_t_objetivo = 0.0
+		if _objetivo:
+			h.sonido.sonar(["cosas/objetivo"], -12.0)
+	_hablar(dt)
 	_t_objetivo += dt
 	_t_fundido = maxf(0.0, _t_fundido - dt)
 	if _radio and juego.estado == Juego.JUGANDO:
@@ -28,12 +33,44 @@ func _process(dt: float) -> void:
 			_radio = []
 
 
+## Balbucea mientras aparecen las letras. Pregunta: termina más agudo. Mayúsculas: grita.
+func _hablar(dt: float) -> void:
+	var h: Historia = juego
+	_t_silaba -= dt
+	if _t_silaba > 0.0:
+		return
+	var linea: Array = []
+	var por := 0
+	if h.estado == Juego.DIALOGO and not h.lineas.is_empty() and not linea_completa():
+		linea = h.lineas[0]
+		por = int(_letras)
+	elif h.estado == Juego.JUGANDO and _radio and _dicho < _radio[1].length() and _dicho < 70:      # por radio dice el principio y listo
+		linea = _radio
+		por = _dicho
+		_dicho += 5
+	if linea.is_empty() or por >= linea[1].length():
+		return
+	var texto: String = linea[1]
+	var letra := texto[por]
+	_t_silaba = 0.105
+	if letra in " .,;:¿?¡!«»…-":
+		_t_silaba = 0.05
+		return
+	var animo := 1.0
+	if texto.length() - por < 9 and texto.ends_with("?"):
+		animo = 1.16
+	elif texto == texto.to_upper():
+		animo = 1.2
+	h.sonido.silaba(linea[0], animo, (-6.0 if animo < 1.2 else -2.0) if h.estado == Juego.DIALOGO else -12.0)
+
+
 ## Pantalla en negro un instante, para cambiar de lugar.
 func fundir() -> void:
 	_t_fundido = 1.2
 
 
 func radio(quien: String, texto: String) -> void:
+	_dicho = 0
 	_radio = [quien, texto, 2.5 + texto.length() / 16.0]
 
 

@@ -39,7 +39,7 @@ func _initialize() -> void:
 	if not carpeta:
 		revisar(juego.oleada >= 4, "llega a la oleada 4 o más")
 		revisar(visto.has("raptor") and visto.has("crawler") and visto.has("zyrak"), "aparecen las tres tropas")
-		revisar(vida_minima < 100.0, "los enemigos hacen daño")
+		revisar(vida_minima < juego.jugador.vida_max, "los enemigos hacen daño")
 		revisar(_especial, "se pudo usar el especial")
 	juego.pausar()
 	var antes := juego.oleada

@@ -37,6 +37,6 @@ func _physics_process(dt: float) -> void:
 		queue_free()
 	elif juego.jugador.vida > 0.0 and juego.jugador.global_position.distance_to(global_position) < 1.6:
 		juego.jugador.efectos[clave] = Ajustes.POWERUPS[clave]
-		juego.sonido.sonar(["powerup"])
+		juego.sonido.sonar(["powerup"], -6.0)
 		juego.hud.avisar({cadencia = "¡Disparo rápido!", danio = "¡Daño doble!", defensa = "¡Inmune al daño!"}[clave], Color("ffd93b"))
 		queue_free()

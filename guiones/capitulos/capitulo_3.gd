@@ -130,7 +130,7 @@ func _alfa() -> void:
 	await esperar(0.9)
 	var alfa := Jefe.aparecer(self, "alfa", "ZYRAK ALFA", Mapa3.FUERTE)
 	alfa.refuerzos = Mapa3.PORTALES
-	sonido.sonar(["zyrak"], 0.0, 0.5)
+	sonido.sonar(["bestias/alfa_aviso"], 0.0)
 	objetivo = "Derrotá a la Zyrak Alfa"
 	await pelear(alfa, [
 		["kratos", "Te traje hasta acá para que mi jauría coma bien. Alfa: a cenar."],

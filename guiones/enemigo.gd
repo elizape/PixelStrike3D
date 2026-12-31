@@ -14,7 +14,11 @@ var vivo := true
 var powerup := ""                       # lo que suelta al morir
 var modelo: Modelo
 
-var dormido := false                    # espera a ver al jugador
+var dormido := false:                   # espera a ver al jugador
+	set(v):
+		if dormido and not v and is_inside_tree():
+			gritar("aviso")
+		dormido = v
 var aturdido := 0.0
 
 var _escala: Dictionary
@@ -34,6 +38,10 @@ var _t_guia := 0.0
 var escudo := 0                         # tiros que aguanta el escudo
 var _placa: MeshInstance3D
 var _t_reflejo := 0.0
+var _tono := randf_range(0.92, 1.1)      # cada uno tiene su voz
+var _t_grito := 0.0
+var _t_grunido := randf_range(2.0, 7.0)
+var _paso := 1.0
 var carrera := false                    # Zyrak de una estampida: corre derecho y se va
 
 
@@ -70,13 +78,30 @@ func _ready() -> void:
 	escudo = datos.get("escudo", 0)
 	if escudo:
 		poner_placa(1.5, 2.1)
-	if como() == "zyrak":
-		juego.sonido.sonar(["zyrak"], -8.0)
+	(func(): if vivo and not dormido and not self is Jefe: gritar("aviso")).call_deferred()
 
 
 func _exit_tree() -> void:
 	if is_instance_valid(_linea):
 		_linea.queue_free()
+
+
+## Su voz. Los quejidos no se pisan entre sí.
+func gritar(que: String, volumen := -3.0) -> void:
+	if que == "dolor" and _t_grito > 0.0:
+		return
+	_t_grito = 0.4
+	juego.sonido.bestia(tipo, que, centro(), volumen + (4.0 if self is Jefe else 0.0), _tono if not self is Jefe else 1.0)
+
+
+func _hacer_ruidos(dt: float) -> void:
+	_t_grito -= dt
+	_t_grunido -= dt
+	if _t_grunido <= 0.0:
+		_t_grunido = randf_range(4.0, 10.0)
+		gritar("grunido", -9.0)
+	if is_on_floor() and datos.radio > 0.8:            # a los grandes se los oye caminar
+		_paso = juego.sonido.paso(_paso, Vector2(velocity.x, velocity.z).length() * dt, 2.4 * datos.radio, "pesado", global_position, -9.0 if not self is Jefe else -3.0)
 
 
 func como() -> String:
@@ -120,6 +145,7 @@ func _physics_process(dt: float) -> void:
 		move_and_slide()
 		modelo.rotation.z = sin(aturdido * 20.0) * 0.06
 		return
+	_hacer_ruidos(dt)
 	var quiere := Vector3.ZERO
 	if jugador.vida > 0.0:
 		match como():
@@ -206,7 +232,7 @@ func _zyrak(dt: float, dist: float, frente: Vector3) -> Vector3:
 				_t_estado = AVISO_ZYRAK
 				_embestida = frente
 				_marcar_linea(minf(dist + 7.0, 26.0))
-				juego.sonido.sonar(["zyrak"], -6.0, 1.15)
+				gritar("ataque")
 				return Vector3.ZERO
 			return _rodear(frente) * 7.5
 		MARCA:
@@ -237,7 +263,8 @@ func _dron(dt: float, dist: float, frente: Vector3) -> Vector3:
 		var pies := Vector3(global_position.x, juego.jugador.global_position.y, global_position.z)
 		var p := Peligro.franja(juego, pies, pies + frente * 30.0, 1.5, 0.9, datos.danio * _escala.danio, 0.0, Color("ff4a5a"))
 		var sonido := juego.sonido
-		p.al_caer = func(): sonido.sonar(["rifle_1"], -8.0, 0.5)
+		p.al_caer = func(): sonido.en(pies, ["armas/laser"], -2.0)
+		gritar("ataque")
 	_t_lado -= dt
 	if _t_lado <= 0.0:
 		_t_lado = randf_range(1.0, 2.2)
@@ -255,7 +282,7 @@ func _caza(dt: float) -> Vector3:
 	if _t_disparo <= 0.0 and a.length() > 12.0 and a.z > 0.0:
 		_t_disparo = datos.cadencia
 		Bala.crear(juego, global_position + a.normalized() * 2.0, a.normalized() * datos.bala, datos.danio * _escala.danio, false, "plasma")
-		juego.sonido.sonar(["rifle_4"], -14.0, 0.8)
+		juego.sonido.disparo("plasma", global_position, -4.0, 0.8)
 	return Vector3(sin(_t_lado * 1.7 + _distancia) * 6.0, cos(_t_lado * 1.3 + _distancia) * 4.0, datos.velocidad if absf(a.z) < 45.0 or a.z < 0.0 else datos.velocidad * 1.6)
 
 
@@ -294,11 +321,12 @@ func _apuntar_y_tirar(dt: float, puede: bool, aviso: float, forma: String) -> bo
 			Bala.crear(juego, desde + rumbo * 0.8, rumbo * datos.bala, datos.danio * _escala.danio, false, forma)
 			if tipo == "elite":                      # tira de a dos
 				Bala.crear(juego, desde + rumbo * 0.8, rumbo.rotated(Vector3.UP, 0.12) * datos.bala, datos.danio * _escala.danio, false, forma)
-			juego.sonido.sonar(["fuego_1", "fuego_2", "fuego_3"] if forma == "fuego" else ["rifle_4"], -12.0, 0.8)
+			juego.sonido.disparo(forma, desde, -4.0, _tono)
 		return true
 	_t_disparo -= dt
 	if _t_disparo <= 0.0 and puede:
 		_carga = aviso
+		gritar("ataque", -5.0)
 		var brillo := Color("ff9a3c") if forma == "fuego" else Color("00f0f0")
 		Efectos.estallar(juego.mundo, centro() + Vector3.UP * 0.2 - modelo.global_basis.z * 0.9, brillo, 10, 2.0, 0.1, aviso)
 	return false
@@ -391,13 +419,14 @@ func recibir_danio(cantidad: float) -> void:
 	if escudo > 0:                                 # cualquier especial lo rompe de una
 		escudo = 0 if cantidad >= 30.0 else escudo - 1
 		Efectos.estallar(juego.mundo, centro() - modelo.global_basis.z, Color("78c8ff"), 8 if escudo else 30, 4.0, 0.12)
-		juego.sonido.sonar(["impacto_1"], -10.0, 1.6)
+		juego.sonido.en(centro(), ["cosas/escudo_roto"] if escudo <= 0 else Sonido.varios("cosas/escudo", 3), -2.0)
 		if escudo <= 0 and _placa:
 			_placa.queue_free()
 		return
 	vida -= cantidad
 	modelo.destello()
-	juego.sonido.sonar(["impacto_1", "impacto_2", "impacto_3"], -10.0)
+	juego.sonido.en(centro(), Sonido.varios("cosas/golpe", 3), -4.0)
+	gritar("dolor" if vida > 0.0 else "muerte")
 	if vida <= 0.0:
 		vivo = false
 		Efectos.estallar(juego.mundo, centro(), datos.color, 30, 7.5, 0.17, 1.0)

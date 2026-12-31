@@ -353,7 +353,7 @@ func _intro() -> void:
 
 func _cierre() -> void:
 	var b := Mapa13.BORDE
-	sonido.poner_musica("")
+	sonido.poner_musica("triste")
 	var e: Escenas13.Lista = await cambiar_escena(Escenas13.Lista.new())
 	await mostrar({escena = e, dialogo = [["skarn", "Tres mil años leyendo nombres. Nadie me preguntó el mío."]]})
 	e.tirarse()

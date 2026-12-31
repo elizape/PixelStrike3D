@@ -7,6 +7,7 @@ var clave := "jade"
 var datos: Dictionary
 var modelo: Modelo
 var fuerza := 0.8                       # qué parte del daño del personaje hace
+var _paso := 1.0
 var desarmado := false
 var quieto := false                     # herido, atado o esperando
 var puesto = null                       # Vector3 donde pararse en vez de seguir al jugador
@@ -84,6 +85,8 @@ func _physics_process(dt: float) -> void:
 		_lejos = 0.0
 		global_position = jugador.global_position - frente * 0.6 + Vector3.UP * 0.1
 		reset_physics_interpolation()
+	if is_on_floor():
+		_paso = juego.sonido.paso(_paso, Vector2(velocity.x, velocity.z).length() * dt, 2.3, "", global_position, -15.0)
 	_pelear(dt)
 	var mirar := quiere
 	if is_instance_valid(_blanco):
@@ -133,7 +136,7 @@ func _pelear(dt: float) -> void:
 		var b := Bala.crear(juego, desde + rumbo * 0.6, rumbo.rotated(costado, randf_range(-a, a)).rotated(Vector3.UP, randf_range(-a, a)) * datos.bala[0],
 			datos.danio * fuerza, true, datos.forma)
 		b._vida = maxf(0.6, datos.bala[1])
-	juego.sonido.sonar(["rifle_1", "rifle_4", "rifle_5"], -18.0, 1.2)
+	juego.sonido.disparo(datos.forma, desde, -11.0)
 
 
 func _ve(e: Node3D) -> bool:

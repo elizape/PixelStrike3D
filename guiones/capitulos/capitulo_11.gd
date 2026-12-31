@@ -320,7 +320,7 @@ func _golgota() -> void:
 
 
 func _bramido(dichas: Array) -> void:
-	sonido.sonar(["zyrak"], 2.0, 0.3)
+	sonido.sonar(["bestias/malgar_aviso"], 2.0)
 	jugador.sacudir(26.0)
 	await esperar(1.2)
 	for d: Array in dichas:

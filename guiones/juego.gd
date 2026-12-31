@@ -93,6 +93,16 @@ func reintentar() -> void:
 	continuar()
 
 
+## La música se pone más pesada cuando hay enemigos despiertos cerca.
+func _process(_dt: float) -> void:
+	if Engine.get_process_frames() % 20 == 0:
+		sonido.pelea = estado in [JUGANDO, DIALOGO, PAUSA] and hay_pelea()
+
+
+func hay_pelea() -> bool:
+	return enemigos().any(func(e): return not e.dormido and e.global_position.distance_to(jugador.global_position) < 45.0)
+
+
 func derrota() -> void:
 	estado = DERROTA
 	hud.t_estado = 0.0
@@ -133,6 +143,8 @@ func _entrada(evento: InputEvent) -> bool:
 				pausar()
 				return true
 		PAUSA:
+			if hud.volumen_con(evento):
+				return true
 			if es_entrar(evento) or evento.is_action_pressed("pausa"):
 				continuar()
 				return true
@@ -176,6 +188,7 @@ func quedan() -> int:
 
 ## Abre un portal y, cuando termina de abrirse, sale la tropa.
 func lanzar(tipo: String, lugar: Vector3, powerup := "") -> void:
+	sonido.en(lugar, ["cosas/portal"], -4.0)
 	Efectos.portal(mundo, lugar, jugador.global_position, Color("35e8e8"), 0.9)
 	en_portal += 1
 	var de_esta := _partida
@@ -215,7 +228,7 @@ func explotar(lugar: Vector3, radio: float, danio: float, al_jugador: float) -> 
 	Efectos.estallar(mundo, lugar, Color("ff8a2a"), 40, 9.0, 0.24, 0.9)
 	Efectos.estallar(mundo, lugar, Color("ffe08a"), 16, 6.0, 0.18, 0.6)
 	Efectos.fogonazo(mundo, lugar, Color("ff8a2a"))
-	sonido.sonar(["explosion"], -5.0)
+	sonido.en(lugar, ["explosion"], 3.0)
 	for e: Enemigo in enemigos():
 		if e.centro().distance_to(lugar) < radio:
 			e.recibir_danio(danio)

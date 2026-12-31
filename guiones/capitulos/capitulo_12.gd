@@ -311,7 +311,7 @@ func _torre() -> void:
 func _la_celda() -> void:
 	var c := Mapa12.CELDA
 	var e := await cambiar_escena(Escenas12.Celda.new())
-	sonido.poner_musica("")
+	sonido.poner_musica("triste")
 	await mostrar({escena = e, segundos = 5.0, camara = [c + Vector3(3, 2.0, 1.6), c + Vector3(-1, 1.4, -6), c + Vector3(1.6, 1.9, 0.6), c + Vector3(-1.2, 1.4, -6)]})
 	await mostrar({escena = e, dialogo = [
 		["brandt", "Les dije que no vinieran."],
@@ -391,7 +391,7 @@ func _intro() -> void:
 
 func _cierre() -> void:
 	var o := Mapa12.TORRE
-	sonido.poner_musica("")
+	sonido.poner_musica("misterio")
 	var e := await cambiar_escena(Escenas12.Captura.new())
 	await mostrar({escena = e, segundos = 5.5, camara = [o + Vector3(13, 9, 9), o + Vector3(0, 1, 0), o + Vector3(9, 5, -9), o + Vector3(0, 1, 0)], texto = "Aguantaron un minuto y seis segundos. En Osario todavía se comenta."})
 	await mostrar({escena = e, dialogo = [

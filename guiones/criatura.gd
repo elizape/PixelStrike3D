@@ -50,7 +50,7 @@ func _diablillo(dt: float, dist: float, frente: Vector3) -> Vector3:
 		_salto = randf_range(1.5, 2.3)
 		_embestida = frente
 		velocity.y = 6.5
-		juego.sonido.sonar(["zyrak"], -16.0, 1.9)
+		gritar("ataque", -6.0)
 		return _embestida * 9.5
 	_t_lado -= dt
 	if _t_lado <= 0.0:
@@ -69,7 +69,7 @@ func _cornudo(dt: float, dist: float, frente: Vector3) -> Vector3:
 				_embestida = frente
 				_marcar_linea(34.0)
 				_linea.scale.x = 1.3
-				juego.sonido.sonar(["zyrak"], -4.0, 0.6)
+				gritar("ataque", 0.0)
 				return Vector3.ZERO
 			return _rodear(frente) * datos.velocidad * 0.35
 		MARCA:
@@ -82,7 +82,8 @@ func _cornudo(dt: float, dist: float, frente: Vector3) -> Vector3:
 				_estado = CANSADO
 				_t_estado = 3.6
 				juego.jugador.sacudir(12.0)
-				juego.sonido.sonar(["explosion"], -10.0, 0.8)
+				juego.sonido.en(centro(), ["explosion"], -2.0, 0.8)
+				gritar("dolor")
 				Efectos.estallar(juego.mundo, centro() + _embestida * 1.4, Color("b0a090"), 24, 5.0, 0.2)
 				if juego is Historia:
 					juego.hud.avisar("¡Quedó clavado!", Color("82f0ff"))
@@ -113,7 +114,7 @@ func _gargola(dt: float, dist: float, frente: Vector3) -> Vector3:
 				_suelo = j + juego.jugador.velocity * Vector3(0.35, 0, 0.35)
 				_suelo.y = j.y
 				Peligro.circulo(juego, _suelo, 2.2, 1.3, datos.danio * _escala.danio)
-				juego.sonido.sonar(["esquive"], -8.0, 0.5)
+				gritar("ataque")
 				return Vector3.ZERO
 			_salto = _salto + dt if global_position.y < j.y + 1.0 else 0.0
 			if _salto > 3.0:                                  # quedó abajo de una cornisa: vuelve por arriba
@@ -154,7 +155,8 @@ func _brujo(dt: float, dist: float, frente: Vector3) -> Vector3:
 		modelo.retroceso = 1.0
 		for i in 3:
 			Peligro.circulo(juego, juego.jugador.global_position + juego.jugador.velocity * 0.45 * i * Vector3(1, 0, 1), 2.1, 1.05 + i * 0.35, datos.danio * _escala.danio, 0.8, Color("6aff5a"))
-		juego.sonido.sonar(["fuego_1"], -10.0, 0.6)
+		gritar("ataque")
+		juego.sonido.en(centro(), Sonido.varios("armas/bola", 3), -4.0, 0.8)
 	if _salto <= 0.0 and juego is Historia:
 		_salto = 5.0
 		for c: Array in juego.caidos:
@@ -165,7 +167,8 @@ func _brujo(dt: float, dist: float, frente: Vector3) -> Vector3:
 				var e := Enemigo.crear(juego, c[0], c[1] + Vector3.UP * 0.1, _escala)
 				e.vida *= 0.6
 				e.set_meta("revivido", true)
-				juego.sonido.sonar(["especial"], -12.0, 0.5)
+				gritar("grunido", 0.0)
+				juego.sonido.en(c[1], ["cosas/portal"], -2.0, 0.7)
 				break
 	_t_lado -= dt
 	if _t_lado <= 0.0:
@@ -184,7 +187,6 @@ func oir(lugar: Vector3) -> void:
 	if dormido:
 		dormido = false
 		modelo.position.y = 0.0
-		juego.sonido.sonar(["zyrak"], -6.0, 0.45)
 		if juego is Historia and randf() < 0.6:
 			juego.radio("voz", MIEDO.pick_random())
 	_oido = lugar

@@ -56,10 +56,10 @@ func aturdir(segundos: float) -> void:
 func recibir_danio(cantidad: float) -> void:
 	if cubierto and hacia_jugador().dot(-modelo.global_basis.z.normalized()) > -0.1:
 		Efectos.estallar(juego.mundo, centro() - modelo.global_basis.z * 1.2, Color("78c8ff"), 8, 4.0, 0.12)
-		juego.sonido.sonar(["impacto_1"], -12.0, 1.6)
+		juego.sonido.en(centro(), Sonido.varios("cosas/escudo", 3), -2.0)
 		return
 	if intocable or quieto:
-		juego.sonido.sonar(["impacto_1"], -18.0, 1.6)
+		juego.sonido.en(centro(), Sonido.varios("cosas/escudo", 3), -8.0)
 		return
 	cantidad *= 1.5 if _cansado else 0.3 if juego is Historia and juego.a_oscuras else 1.0
 	if tipo in ["sombra", "malgar"] and not rematar and cantidad >= vida:
@@ -124,6 +124,7 @@ func hacia_jugador() -> Vector3:
 
 
 func avisar(color: Color) -> void:
+	gritar("ataque", -5.0)
 	Efectos.estallar(juego.mundo, centro() + Vector3.UP * 0.5 - modelo.global_basis.z, color, 16, 3.5, 0.15, 0.5)
 
 
@@ -133,7 +134,7 @@ func tirar(grados := 0.0, forma := "plasma", vel := 0.0) -> void:
 	var rumbo := (juego.jugador.global_position + Vector3.UP - desde).normalized().rotated(Vector3.UP, deg_to_rad(grados))
 	modelo.retroceso = 1.0
 	Bala.crear(juego, desde + rumbo * (datos.radio + 0.4), rumbo * (vel if vel else datos.bala), datos.danio, false, forma)
-	juego.sonido.sonar(["fuego_1", "fuego_2"] if forma in ["fuego", "acido"] else ["rifle_4"], -12.0, 0.7)
+	juego.sonido.disparo(forma, desde, -5.0, 0.8)
 
 
 func rafaga(cuantos: int, cada: float, forma := "plasma", abre := 0.0) -> void:
@@ -156,7 +157,7 @@ func embestir(largo := 24.0, vel := 19.0, aviso := 0.8) -> void:
 	_estado = MARCA
 	_marcar_linea(largo)
 	_linea.scale.x = datos.radio * 1.2
-	juego.sonido.sonar(["zyrak"], -4.0, 0.7)
+	gritar("ataque")
 	await pausa(aviso * ritmo())
 	_estado = CORRE
 	_choco = false
@@ -181,7 +182,7 @@ func saltar(radio := 3.6, danio_onda := 0.0) -> void:
 	destino.y = global_position.y
 	var de := global_position
 	Peligro.circulo(juego, destino, radio, 1.0, datos.contacto)
-	juego.sonido.sonar(["especial"], -10.0, 0.6)
+	gritar("ataque")
 	_estado = MARCA                                # en el aire no lastima por contacto
 	var t0 := _reloj
 	while _reloj - t0 < 1.0:
@@ -192,6 +193,7 @@ func saltar(radio := 3.6, danio_onda := 0.0) -> void:
 	global_position = destino
 	_estado = BUSCA
 	juego.jugador.sacudir(20.0)
+	juego.sonido.en(destino, ["explosion"], -1.0, 0.6)
 	if danio_onda > 0.0:
 		Peligro.onda(juego, destino, 18.0, danio_onda)
 

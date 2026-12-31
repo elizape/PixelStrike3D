@@ -246,7 +246,7 @@ func _se_hunde(i: int) -> void:
 		mapa.espalda(e.actores.malgar)
 		if is_instance_valid(mapa.trono):
 			mapa.trono.visible = false
-		await mostrar({escena = e, segundos = 4.0, sonido = "zyrak", texto = "El trono no era un trono. Era la espalda.", camara = [b + Vector3(-5, 1.6, 0), b + Vector3(0, 4, -11), b + Vector3(-7, 1.2, 2), b + Vector3(0, 6, -11)]})
+		await mostrar({escena = e, segundos = 4.0, sonido = "bestias/malgar_aviso", texto = "El trono no era un trono. Era la espalda.", camara = [b + Vector3(-5, 1.6, 0), b + Vector3(0, 4, -11), b + Vector3(-7, 1.2, 2), b + Vector3(0, 6, -11)]})
 	else:
 		await mostrar({escena = e, dialogo = [
 			["malgar", "Este salón lo hice yo. Las tres veces."],
@@ -301,6 +301,7 @@ func _final() -> void:
 		["klein", "Quería a un rey. Yo ya no soy ni presidente. Conmigo no alcanza, ¿no?"],
 		["brandt", "No, señor. Con usted no."]]})
 	e.atar()
+	sonido.poner_musica("triste")
 	sonido.sonar(["impacto_2"], 0.0, 0.5)
 	await mostrar({escena = e, segundos = 4.5, camara = [o + Vector3(5.5, 2.2, -3.0), o + Vector3(0.6, 1.8, -8), o + Vector3(4.4, 1.8, -3.6), o + Vector3(0.9, 1.6, -7.4)], texto = "Brandt había bajado por la cadena de la araña. Le dio dos vueltas al rey. La otra punta se la ató él."})
 	await mostrar({escena = e, dialogo = [
@@ -322,8 +323,11 @@ func _final() -> void:
 		["byte", "Tampoco se va solo."],
 		["brandt", "No voy solo. Voy con un rey."]]})
 	e.saltar()
+	sonido.poner_musica("")
+	sonido.sonar(["cosas/cadena"], 2.0, 0.8)
 	await mostrar({escena = e, segundos = 4.6, cortes = [[0.0, o + Vector3(12, 5, -6), o + Vector3(1, 1.6, -12), o + Vector3(12.5, 4.5, -8), o + Vector3(1.4, 1.0, -15)], [2.7, o + Vector3(-3, 3.4, 5.4), o + Vector3(1, 0.8, -16), o + Vector3(-3, 3.2, 5.0), o + Vector3(1, -2, -20)]]})
 	e.calmar()
+	sonido.poner_ambiente("")
 	mapa.lava_trono.create_tween().set_process_mode(Tween.TWEEN_PROCESS_IDLE).tween_property(mapa.lava_trono, "position:y", -44.0, 0.1)
 	await mostrar({escena = e, segundos = 5.0, camara = [o + Vector3(0, 3.0, 8.0), o + Vector3(0, 0.6, -16), o + Vector3(0, 2.6, 6.4), o + Vector3(0, 0.6, -16)], texto = "La lava bajó. No quedó nada para escuchar."})
 	await mostrar({escena = e, dialogo = [["byte", "Uno."], ["jade", "Dos."], ["bellum", "Tres."], ["ferox", "Cuatro."]]})
@@ -360,6 +364,7 @@ func _cierre() -> void:
 func _epilogo() -> void:
 	var o := Escenas14.Renuncia.O
 	sonido.poner_musica("musica_menu")
+	sonido.poner_ambiente("ciudad")
 	var r := await cambiar_escena(Escenas14.Renuncia.new())
 	await mostrar({escena = r, segundos = 6.0, camara = [o + Vector3(-14, 8, 16), o + Vector3(0, 3, -6), o + Vector3(-8, 5, 11), o + Vector3(0, 3, -6)], texto = "Volvieron un martes, otra vez."})
 	await mostrar({escena = r, dialogo = [
@@ -370,6 +375,7 @@ func _epilogo() -> void:
 	if _saltando:
 		return
 	sonido.poner_musica("")
+	sonido.poner_ambiente("mar")
 	var p := await cambiar_escena(Escenas14.Playa.new())
 	await mostrar({escena = p, segundos = 6.0, camara = [o + Vector3(-13, 5, 9), o + Vector3(0, 1, 0), o + Vector3(-8, 2.4, 2), o + Vector3(0, 1, 0)], texto = "Playa Kriegland. Cinco reposeras."})
 	await mostrar({escena = p, dialogo = [["bellum", "Byte. El conteo. Le toca a usted."], ["byte", "Uno, dos, tres, cuatro."]]})
@@ -383,12 +389,14 @@ func _epilogo() -> void:
 		return
 	# después de los créditos
 	sonido.poner_musica("")
+	sonido.poner_ambiente("lava")
 	var c := await cambiar_escena(Escenas14.Corona.new())
 	await mostrar({escena = c, segundos = 12.0, cortes = [[0.0, o + Vector3(-7, 2.6, 8), o + Vector3(0, 28, -120), o + Vector3(-5, 2.2, 6), o + Vector3(0, 14, -60)], [3.0, o + Vector3(2.6, 1.3, 2.2), o + Vector3(0.3, 0.5, -2), o + Vector3(1.6, 1.2, 1.2), o + Vector3(0.5, 0.8, -2)]]})
 	if _saltando:
 		return
 	var n := Escenas14.Playa.new()
 	n.noche = true
+	sonido.poner_ambiente("mar")
 	await cambiar_escena(n)
 	await mostrar({escena = n, segundos = 5.0, camara = [o + Vector3(-7, 2.4, 2), o + Vector3(0, 0.8, -2), o + Vector3(-3.4, 1.6, -2.6), o + Vector3(-0.3, 0.6, -3.9)]})
 	n.prender()

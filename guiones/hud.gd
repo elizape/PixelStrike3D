@@ -85,12 +85,13 @@ func _draw() -> void:
 	match juego.estado:
 		Juego.PAUSA:
 			_velo(0.6)
-			_panel(Rect2(medio - Vector2(330, 190), Vector2(660, 380)), CIAN)
-			_texto("PAUSA", 60, DORADO, medio + Vector2(0, -100))
-			_texto("Enter o clic: continuar", 28, Color.WHITE, medio + Vector2(0, -20))
-			_texto(_texto_reintentar(), 28, Color.WHITE, medio + Vector2(0, 30))
-			_texto("T: volver al menú", 28, Color.WHITE, medio + Vector2(0, 80))
-			_texto(_resumen(), 22, ENERGIA, medio + Vector2(0, 145))
+			_panel(Rect2(medio - Vector2(330, 330), Vector2(660, 660)), CIAN)
+			_texto("PAUSA", 60, DORADO, medio + Vector2(0, -250))
+			_texto("Enter o clic: continuar", 26, Color.WHITE, medio + Vector2(0, -190))
+			_texto(_texto_reintentar(), 26, Color.WHITE, medio + Vector2(0, -150))
+			_texto("T: volver al menú", 26, Color.WHITE, medio + Vector2(0, -110))
+			_dibujar_volumenes(medio + Vector2(-280, -55))
+			_texto(_resumen(), 22, ENERGIA, medio + Vector2(0, 295))
 		Juego.DERROTA:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0.12, 0.0, 0.02, minf(0.6, t_estado)))
 			_texto("HAS MUERTO", 90, Color8(226, 40, 48), medio + Vector2(0, -70))
@@ -98,6 +99,58 @@ func _draw() -> void:
 			_dibujar_derrota(medio)
 			if fmod(_t, 1.0) < 0.65:
 				_texto("Enter o R: volver a intentar     T: menú", 26, Color.WHITE, medio + Vector2(0, 120))
+
+
+# ============================================================================
+# Volúmenes: en la pausa y en el menú
+# ============================================================================
+var _canal := 0
+var _donde_volumen := Vector2.ZERO
+
+
+func _barra_volumen(i: int) -> Rect2:
+	return Rect2(_donde_volumen + Vector2(210, 8 + i * 50), Vector2(290, 28))
+
+
+func _dibujar_volumenes(lugar: Vector2) -> void:
+	_donde_volumen = lugar
+	var canales := Sonido.NOMBRES.keys()
+	for i in canales.size():
+		var v := Sonido.volumen(canales[i])
+		var r := _barra_volumen(i)
+		var color := DORADO if i == _canal else Color.WHITE
+		_texto(Sonido.NOMBRES[canales[i]], 22, color, Vector2(lugar.x, r.position.y + 22), HORIZONTAL_ALIGNMENT_LEFT)
+		for k in 10:
+			draw_rect(Rect2(r.position + Vector2(k * 29, 0), Vector2(25, 28)), (color if i == _canal else CIAN) if k < roundi(v * 10.0) else VACIO)
+		_texto("%d" % roundi(v * 100.0), 20, color, Vector2(r.end.x + 14, r.position.y + 22), HORIZONTAL_ALIGNMENT_LEFT)
+	_texto("W / S: elegir    A / D o mouse: volumen", 17, GRIS, lugar + Vector2(280, 278))
+
+
+## Devuelve true si la tecla o el clic eran para los volúmenes.
+func volumen_con(evento: InputEvent) -> bool:
+	var canales := Sonido.NOMBRES.keys()
+	var apretado: bool = evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT
+	if apretado or (evento is InputEventMouseMotion and evento.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		var p := get_local_mouse_position()
+		for i in canales.size():
+			var r := _barra_volumen(i).grow_individual(18, 8, 8, 8)
+			if r.has_point(p):
+				_canal = i
+				Sonido.cambiar_volumen(canales[i], ceilf((p.x - r.position.x - 18.0) / 29.0) / 10.0)
+				return true
+		return false
+	if evento.is_action_pressed("adelante") or evento.is_action_pressed("arriba"):
+		_canal = posmod(_canal - 1, canales.size())
+	elif evento.is_action_pressed("atras") or evento.is_action_pressed("abajo"):
+		_canal = posmod(_canal + 1, canales.size())
+	elif evento.is_action_pressed("izquierda") or evento.is_action_pressed("ui_left") or evento.is_action_pressed("derecha") or evento.is_action_pressed("ui_right"):
+		var sube := evento.is_action_pressed("derecha") or evento.is_action_pressed("ui_right")
+		Sonido.cambiar_volumen(canales[_canal], Sonido.volumen(canales[_canal]) + (0.1 if sube else -0.1))
+	else:
+		return false
+	if Sonido.actual:
+		Sonido.actual.sonar(["cosas/mover"], -4.0)
+	return true
 
 
 ## Lo propio de cada modo, en hud_arcade.gd y hud_historia.gd.

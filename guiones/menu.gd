@@ -56,7 +56,7 @@ static func disponible(quien: String) -> bool:
 
 func opciones() -> Array:
 	match pagina:
-		"inicio": return ["MODO HISTORIA", "MODO ARCADE", "CONTROLES", "SALIR"]
+		"inicio": return ["MODO HISTORIA", "MODO ARCADE", "CONTROLES", "SONIDO", "SALIR"]
 		"historia":
 			var g := Historia.guardado()
 			var empezada: bool = g.capitulo > 1 or g.tramo > 0
@@ -83,7 +83,10 @@ func _process(dt: float) -> void:
 
 func _input(evento: InputEvent) -> void:
 	if evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT:
-		if pagina == "controles":
+		if pagina == "sonido":
+			if not _lienzo.volumen_con(evento):
+				_ir("inicio")
+		elif pagina == "controles":
 			_ir("inicio")
 		elif pagina == "personajes":
 			var x := _lienzo.get_local_mouse_position().x / _lienzo.size.x
@@ -96,6 +99,8 @@ func _input(evento: InputEvent) -> void:
 		elif _lienzo.apuntado() >= 0:
 			indice = _lienzo.apuntado()
 			_elegir()
+		return
+	if pagina == "sonido" and _lienzo.volumen_con(evento):
 		return
 	if evento is InputEventMouseMotion:
 		var sobre := _lienzo.apuntado()
@@ -113,8 +118,10 @@ func _input(evento: InputEvent) -> void:
 	elif opciones():
 		if evento.is_action_pressed("adelante") or evento.is_action_pressed("arriba"):
 			indice = posmod(indice - 1, opciones().size())
+			$Sonido.sonar(["cosas/mover"], -6.0)
 		elif evento.is_action_pressed("atras") or evento.is_action_pressed("abajo"):
 			indice = posmod(indice + 1, opciones().size())
+			$Sonido.sonar(["cosas/mover"], -6.0)
 
 
 func _girar(paso: int) -> void:
@@ -140,7 +147,8 @@ func _elegir() -> void:
 				0: _ir("historia")
 				1: _ir("personajes")
 				2: _ir("controles")
-				3: get_tree().quit()
+				3: _ir("sonido")
+				4: get_tree().quit()
 		"historia":
 			var op: String = opciones()[indice]
 			if op.begins_with("CONTINUAR"):
@@ -162,7 +170,7 @@ func _elegir() -> void:
 				$Sonido.sonar(["impacto_1"], -8.0, 0.6)
 				return
 			principal.jugar_arcade.call_deferred(PERSONAJES[elegido])
-		"controles":
+		"controles", "sonido":
 			_ir("inicio")
 
 
@@ -197,6 +205,11 @@ class Lienzo extends Hud:
 			for i in CONTROLES.size():
 				_texto(CONTROLES[i][0], 21, DORADO, Vector2(135, 372 + i * 37), HORIZONTAL_ALIGNMENT_LEFT)
 				_texto(CONTROLES[i][1], 21, Color.WHITE, Vector2(420, 372 + i * 37), HORIZONTAL_ALIGNMENT_LEFT)
+			_texto("Enter: volver", 22, ENERGIA, Vector2(110, 850), HORIZONTAL_ALIGNMENT_LEFT)
+			return
+		if menu.pagina == "sonido":
+			_panel(Rect2(100, 350, 680, 370), CIAN)
+			_dibujar_volumenes(Vector2(140, 385))
 			_texto("Enter: volver", 22, ENERGIA, Vector2(110, 850), HORIZONTAL_ALIGNMENT_LEFT)
 			return
 		var ops := menu.opciones()

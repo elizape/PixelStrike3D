@@ -271,7 +271,7 @@ func _susto() -> void:
 		Enemigo.crear(self, "diablillo", m.global_position + Vector3.UP * 0.05, escala)
 		m.queue_free()
 	mapa.munecos = [mapa.munecos[0], mapa.munecos[1], mapa.munecos[4]]
-	sonido.sonar(["zyrak"], -2.0, 0.7)
+	sonido.sonar(["bestias/diablillo_aviso"], 0.0)
 	await hasta(func(): return quedan() == 0)
 	for l: OmniLight3D in mapa.luces_terror:
 		l.visible = true
@@ -452,7 +452,7 @@ func _intro() -> void:
 
 
 func _cierre() -> void:
-	sonido.poner_musica("")
+	sonido.poner_musica("misterio")
 	mundo.visible = false
 	var e := await cambiar_escena(Escenas9.Portal.new())
 	await mostrar({escena = e, segundos = 4.5, sonido = "especial", camara = [Vector3(11, 4, -112), Vector3(2, 3, -128), Vector3(7, 2.6, -115), Vector3(2, 3, -129)]})

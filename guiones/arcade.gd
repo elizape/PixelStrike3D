@@ -21,6 +21,9 @@ func _ready() -> void:
 	super()
 
 
+const CANCIONES := ["musica_ciudad", "puente", "base", "musica_jefe", "boca", "jefe_khar"]
+
+
 func _escenario() -> Node3D:
 	return Calle.new()
 
@@ -36,6 +39,7 @@ func _nueva_partida() -> void:
 	por_salir.clear()
 	_descansando = true
 	_espera = 1.2
+	sonido.poner_ambiente("ciudad")
 
 
 func quedan() -> int:
@@ -79,6 +83,7 @@ func _empezar_oleada() -> void:
 			detalle = t[4] if oleada == 1 else "NUEVO: " + t[4]
 	hud.anunciar("OLEADA %d" % oleada, detalle)
 	sonido.sonar(["oleada"], -8.0)
+	sonido.poner_musica(CANCIONES[(oleada - 1) / 3 % CANCIONES.size()])           # cambia cada tres oleadas
 	if oleada > record:
 		record = oleada
 		if guardar:

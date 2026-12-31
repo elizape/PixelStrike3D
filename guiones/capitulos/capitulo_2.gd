@@ -106,7 +106,7 @@ func _jade() -> void:
 	var nervios := [Blanco.crear(self, "nervio", Mapa2.NERVIO_1, [], _corto_nervio), Blanco.crear(self, "nervio", Mapa2.NERVIO_2, [], _corto_nervio)]
 	await romper(nervios, "Cortá los nervios que sostienen la membrana")
 	mapa.membrana.abrir(2.0)
-	sonido.sonar(["zyrak"], -6.0, 0.5)
+	sonido.sonar(["bestias/madre_grunido_1"], -4.0)
 	var celda := Blanco.crear(self, "celda", Mapa2.CELDA)
 	celda.vivo = false                               # todavía no se le puede tirar
 	var jade := Aliado.crear(self, "jade", Mapa2.CELDA + Vector3.UP * 0.25)
@@ -149,7 +149,7 @@ func _madre() -> void:
 	await llegar(Vector3(0, -12, -146), 6.0, "Seguí bajando")
 	objetivo = ""
 	jugador.sacudir(30.0)
-	sonido.sonar(["zyrak"], -2.0, 0.4)
+	sonido.sonar(["bestias/madre_aviso"], 0.0)
 	var madre := Jefe.aparecer(self, "madre", "MADRE CRAWLER", Mapa2.CUEVA)
 	madre.refuerzos = Mapa2.CRIAS
 	Efectos.estallar(mundo, Mapa2.CUEVA, Color("9cff3a"), 60, 11.0, 0.3, 1.2)

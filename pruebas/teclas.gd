@@ -7,12 +7,12 @@ func _initialize() -> void:
 	carpeta = args[0] if args.size() > 0 else ""
 	# Lo guardado por quien juega no se toca: se aparta y se devuelve al final
 	var apartado := {}
-	for ruta in [Historia.RUTA, Arcade.RUTA_RECORD]:
+	for ruta in [Historia.RUTA, Arcade.RUTA_RECORD, Sonido.RUTA]:
 		if FileAccess.file_exists(ruta):
 			apartado[ruta] = FileAccess.get_file_as_bytes(ruta)
 			DirAccess.remove_absolute(ruta)
 	await _probar()
-	for ruta in [Historia.RUTA, Arcade.RUTA_RECORD]:
+	for ruta in [Historia.RUTA, Arcade.RUTA_RECORD, Sonido.RUTA]:
 		if FileAccess.file_exists(ruta):
 			DirAccess.remove_absolute(ruta)
 		if apartado.has(ruta):
@@ -75,6 +75,13 @@ func _probar() -> void:
 	revisar(j.energia < 100.0, "E lanza el especial")
 	await tecla(KEY_M)
 	revisar(juego.estado == Juego.PAUSA, "M pausa")
+	var vol := Sonido.volumen("Musica")
+	await tecla(KEY_S)
+	await tecla(KEY_A)
+	await esperar(5)
+	await foto("pausa")
+	revisar(juego.estado == Juego.PAUSA and is_equal_approx(Sonido.volumen("Musica"), vol - 0.1), "S y A bajan la música desde la pausa")
+	Sonido.cambiar_volumen("Musica", vol)
 	await tecla(KEY_M)
 	revisar(juego.estado == Juego.JUGANDO, "M continúa")
 	await tecla(KEY_ESCAPE)

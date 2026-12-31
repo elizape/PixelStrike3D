@@ -98,7 +98,7 @@ class Junta extends Node3D:
 			"chapa":
 				juego.chapas += 1
 				juego.encontrar_chapa(nombre)
-		juego.sonido.sonar(["powerup"], -8.0)
+		juego.sonido.sonar(["cosas/" + que], -4.0)
 		queue_free()
 
 
@@ -134,4 +134,6 @@ class Persiana extends StaticBody3D:
 		return p
 
 	func abrir(segundos := 1.4) -> void:
+		if Sonido.actual:
+			Sonido.actual.en(global_position + Vector3.UP, ["cosas/persiana"], 2.0)
 		create_tween().tween_property(self, "position:y", position.y + alto - 0.15, segundos)
