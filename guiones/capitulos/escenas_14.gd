@@ -253,9 +253,9 @@ class Playa extends Escena:
 		if not noche:
 			var quienes := ["byte", "jade", "bellum", "ferox"]
 			for i in 4:
-				var a := actor(quienes[i], ["byte_playa", "jade_playa", "bellum", "ferox"][i], O + Vector3(0.1, 0.42, -4.4 + i * 2.2), 90, "sentado")
+				var a := actor(quienes[i], ["byte_playa", "jade_playa", "bellum", "ferox"][i], O + Vector3(0.35, 0, -4.4 + i * 2.2), 90)
 				a.desarmar()
-				a.poner_postura("sentado")
+				a.sentar(O.y + Mapa9.ASIENTO)
 				tomas[quienes[i]] = [a.position + Vector3(-3.0, 1.3, 0.9), a.position + Vector3(0, 0.8, 0)]
 		tomas[""] = [O + Vector3(-6.5, 2.2, 0), O + Vector3(0, 0.9, 0)]
 		tomas.voz = [O + Vector3(-1.5, 1.2, -4.4), O + Vector3(-0.3, 0.5, -3.9)]

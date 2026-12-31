@@ -85,13 +85,13 @@ func _draw() -> void:
 	match juego.estado:
 		Juego.PAUSA:
 			_velo(0.6)
-			_panel(Rect2(medio - Vector2(330, 330), Vector2(660, 660)), CIAN)
+			_panel(Rect2(medio - Vector2(330, 330), Vector2(660, 700)), CIAN)
 			_texto("PAUSA", 60, DORADO, medio + Vector2(0, -250))
 			_texto("Enter o clic: continuar", 26, Color.WHITE, medio + Vector2(0, -190))
 			_texto(_texto_reintentar(), 26, Color.WHITE, medio + Vector2(0, -150))
 			_texto("T: volver al menú", 26, Color.WHITE, medio + Vector2(0, -110))
 			_dibujar_volumenes(medio + Vector2(-280, -55))
-			_texto(_resumen(), 22, ENERGIA, medio + Vector2(0, 295))
+			_texto(_resumen(), 22, ENERGIA, medio + Vector2(0, 335))
 		Juego.DERROTA:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0.12, 0.0, 0.02, minf(0.6, t_estado)))
 			_texto("HAS MUERTO", 90, Color8(226, 40, 48), medio + Vector2(0, -70))
@@ -102,7 +102,7 @@ func _draw() -> void:
 
 
 # ============================================================================
-# Volúmenes: en la pausa y en el menú
+# Volúmenes y lado de la cámara: en la pausa y en el menú
 # ============================================================================
 var _canal := 0
 var _donde_volumen := Vector2.ZERO
@@ -123,10 +123,23 @@ func _dibujar_volumenes(lugar: Vector2) -> void:
 		for k in 10:
 			draw_rect(Rect2(r.position + Vector2(k * 29, 0), Vector2(25, 28)), (color if i == _canal else CIAN) if k < roundi(v * 10.0) else VACIO)
 		_texto("%d" % roundi(v * 100.0), 20, color, Vector2(r.end.x + 14, r.position.y + 22), HORIZONTAL_ALIGNMENT_LEFT)
-	_texto("W / S: elegir    A / D o mouse: volumen", 17, GRIS, lugar + Vector2(280, 278))
+	var esta := _canal == canales.size()
+	var fila := _barra_volumen(canales.size())
+	_texto("CÁMARA", 22, DORADO if esta else Color.WHITE, Vector2(lugar.x, fila.position.y + 22), HORIZONTAL_ALIGNMENT_LEFT)
+	for i in 2:
+		var r := Rect2(fila.position + Vector2(i * 145, 0), Vector2(141, 28))
+		var puesta := (i == 0) == (Jugador.lado_camara < 0.0)
+		draw_rect(r, (DORADO if esta else CIAN) if puesta else VACIO)
+		_texto(["izquierda", "derecha"][i], 18, Color.WHITE if puesta else GRIS, r.get_center() + Vector2(0, 6))
+	_texto("W / S: elegir    A / D o mouse: cambiar", 17, GRIS, lugar + Vector2(280, 328))
 
 
-## Devuelve true si la tecla o el clic eran para los volúmenes.
+func _poner_camara(izquierda: bool) -> void:
+	if izquierda != (Jugador.lado_camara < 0.0):
+		Jugador.cambiar_hombro()
+
+
+## Devuelve true si la tecla o el clic eran para los volúmenes o la cámara.
 func volumen_con(evento: InputEvent) -> bool:
 	var canales := Sonido.NOMBRES.keys()
 	var apretado: bool = evento is InputEventMouseButton and evento.pressed and evento.button_index == MOUSE_BUTTON_LEFT
@@ -138,14 +151,22 @@ func volumen_con(evento: InputEvent) -> bool:
 				_canal = i
 				Sonido.cambiar_volumen(canales[i], ceilf((p.x - r.position.x - 18.0) / 29.0) / 10.0)
 				return true
+		var camara := _barra_volumen(canales.size())
+		if camara.has_point(p):
+			_canal = canales.size()
+			_poner_camara(p.x < camara.get_center().x)
+			return true
 		return false
 	if evento.is_action_pressed("adelante") or evento.is_action_pressed("arriba"):
-		_canal = posmod(_canal - 1, canales.size())
+		_canal = posmod(_canal - 1, canales.size() + 1)
 	elif evento.is_action_pressed("atras") or evento.is_action_pressed("abajo"):
-		_canal = posmod(_canal + 1, canales.size())
+		_canal = posmod(_canal + 1, canales.size() + 1)
 	elif evento.is_action_pressed("izquierda") or evento.is_action_pressed("ui_left") or evento.is_action_pressed("derecha") or evento.is_action_pressed("ui_right"):
 		var sube := evento.is_action_pressed("derecha") or evento.is_action_pressed("ui_right")
-		Sonido.cambiar_volumen(canales[_canal], Sonido.volumen(canales[_canal]) + (0.1 if sube else -0.1))
+		if _canal == canales.size():
+			_poner_camara(not sube)
+		else:
+			Sonido.cambiar_volumen(canales[_canal], Sonido.volumen(canales[_canal]) + (0.1 if sube else -0.1))
 	else:
 		return false
 	if Sonido.actual:

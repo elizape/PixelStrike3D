@@ -26,7 +26,8 @@ var montura: Montura                   # si está puesta, va montado
 var _gancho: Array = []                # [desde, hasta, punto de la argolla, s que lleva, s que dura]
 var _cable: MeshInstance3D
 var _brazo := SpringArm3D.new()
-var _hombro := 0.75                    # corrimiento de la cámara a la derecha
+static var lado_camara := _lado_guardado()       # 1 = sobre el hombro derecho, -1 = sobre el izquierdo
+var _hombro := 0.75 * lado_camara      # corrimiento de la cámara a la derecha
 var _enfriamiento := 0.0
 var _t_corrida := 0.0
 var _corrida: Array = []               # enemigos que faltan atravesar en la Estampida
@@ -82,6 +83,17 @@ func _ready() -> void:
 	_ubicar_camara(1.0)
 
 
+## Corta lo que esté haciendo y queda parado. Devuelve false si va en nave, montado o colgado: ahí no se toca.
+func firme() -> bool:
+	if nave or montura or _gancho or vida <= 0.0:
+		return false
+	esquivando = 0.0
+	_corrida = []
+	velocity = Vector3.ZERO
+	modelo.parar()
+	return true
+
+
 func _unhandled_input(evento: InputEvent) -> void:
 	if evento is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var s := Ajustes.SENSIBILIDAD * camara.fov / Ajustes.CAMPO_VISUAL
@@ -92,13 +104,26 @@ func _unhandled_input(evento: InputEvent) -> void:
 			altura = clampf(altura, -0.5, 0.45)
 
 
+var _cuadro := -9                       # el último en que se leyó el mando
+var _sin_soltar := []                  # acciones que no cuentan hasta que se suelten
+
+
 func _mando() -> Dictionary:
 	if bot.is_valid():
 		return bot.call()
+	# Si el juego estuvo frenado (diálogo, escena, pausa), la tecla que lo reanudó no es una orden para el personaje
+	var ahora := Engine.get_physics_frames()
+	var vuelve := ahora - _cuadro > 2
+	_cuadro = ahora
+	if vuelve:
+		_sin_soltar = ["disparar", "esquivar", "especial", "gancho"]
+	else:
+		_sin_soltar = _sin_soltar.filter(func(a): return Input.is_action_pressed(a))
 	return {mover = Input.get_vector("izquierda", "derecha", "adelante", "atras"),
-		disparar = Input.is_action_pressed("disparar"), apuntar = Input.is_action_pressed("apuntar"),
-		esquivar = Input.is_action_just_pressed("esquivar"), especial = Input.is_action_just_pressed("especial"),
-		gancho = Input.is_action_just_pressed("gancho"), despacio = Input.is_action_pressed("despacio")}
+		disparar = Input.is_action_pressed("disparar") and "disparar" not in _sin_soltar, apuntar = Input.is_action_pressed("apuntar"),
+		esquivar = Input.is_action_just_pressed("esquivar") and "esquivar" not in _sin_soltar,
+		especial = Input.is_action_just_pressed("especial") and "especial" not in _sin_soltar,
+		gancho = Input.is_action_just_pressed("gancho") and "gancho" not in _sin_soltar, despacio = Input.is_action_pressed("despacio")}
 
 
 func _physics_process(dt: float) -> void:
@@ -138,7 +163,7 @@ func _physics_process(dt: float) -> void:
 		esquivando -= dt
 		plano = _dir_esquive * Ajustes.ESQUIVE_VELOCIDAD
 		modelo.rotation.y = atan2(-_dir_esquive.x, -_dir_esquive.z)
-		modelo.eje.rotation.x = -TAU * (1.0 - maxf(0.0, esquivando) / Ajustes.ESQUIVE_DURACION)
+		modelo.rodar(1.0 - esquivando / Ajustes.ESQUIVE_DURACION)
 	else:
 		modelo.eje.rotation.x = 0.0
 		var tope: float = datos.velocidad * (Ajustes.FRENO_APUNTANDO if m.apuntar else 1.0) * (0.42 if m.get("despacio", false) else 1.0)
@@ -280,11 +305,26 @@ func _ubicar_camara(cuanto: float) -> void:
 	_brazo.global_position = _brazo.global_position.lerp(hombro, cuanto)
 
 
+static func _lado_guardado() -> float:
+	var archivo := ConfigFile.new()
+	archivo.load(Sonido.RUTA)
+	return -1.0 if archivo.get_value("camara", "izquierda", false) else 1.0
+
+
+## Pasa la cámara al otro hombro y lo recuerda para la próxima vez.
+static func cambiar_hombro() -> void:
+	lado_camara = -lado_camara
+	var archivo := ConfigFile.new()
+	archivo.load(Sonido.RUTA)
+	archivo.set_value("camara", "izquierda", lado_camara < 0.0)
+	archivo.save(Sonido.RUTA)
+
+
 func _apuntar_camara(apunta: bool, dt: float) -> void:
 	var k := minf(1.0, dt * 12.0)
 	var lejos := Ajustes.CAMARA_APUNTANDO if apunta else Ajustes.CAMARA_DISTANCIA
 	_brazo.spring_length = lerpf(_brazo.spring_length, lejos + (6.0 if nave else 3.5 if montura else 0.0), k)
-	_hombro = lerpf(_hombro, 0.95 if apunta else 0.75, k)
+	_hombro = lerpf(_hombro, (0.95 if apunta else 0.75) * lado_camara, k)
 	camara.fov = lerpf(camara.fov, Ajustes.CAMPO_APUNTANDO if apunta else Ajustes.CAMPO_VISUAL, k)
 
 

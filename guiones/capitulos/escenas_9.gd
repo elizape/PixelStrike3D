@@ -10,8 +10,8 @@ class Playa extends Escena:
 	func _armar() -> void:
 		juego.mundo.visible = false
 		var r := Mapa9.REPOSERAS
-		actor("byte", "byte_playa", r + Vector3(-0.7, 0.42, 0), -90, "sentado")
-		actor("jade", "jade_playa", r + Vector3(-0.7, 0.42, 2.2), -90, "sentado")
+		actor("byte", "byte_playa", r + Vector3(-1.15, 0, 0), -90).sentar(Mapa9.ASIENTO)
+		actor("jade", "jade_playa", r + Vector3(-1.15, 0, 2.2), -90).sentar(Mapa9.ASIENTO)
 		tomas = {"" = [Vector3(-5.2, 1.7, 93), Vector3(-10.6, 1.1, 93.1)], byte = [Vector3(-7.6, 1.5, 90.8), Vector3(-10.7, 1.25, 92)], jade = [Vector3(-7.6, 1.6, 95.6), Vector3(-10.7, 1.25, 94.2)],
 			brandt = [Vector3(-8.7, 1.25, 91.3), Vector3(-10.7, 1.15, 92)], voz = [Vector3(-9.2, 1.2, 91.5), Vector3(-10.8, 1.1, 92)]}
 
@@ -20,7 +20,7 @@ class Playa extends Escena:
 		juego.mapa.enrojecer()
 		for a: Modelo in actores.values():
 			a.poner_postura("firme")
-			a.position += Vector3(1.6, -0.42, 0)
+			a.position = Vector3(Mapa9.REPOSERAS.x + 0.9, Mapa9.REPOSERAS.y, a.position.z)
 			a.rotation.y = 0.0
 
 	func _mover(_dt: float) -> void:

@@ -145,6 +145,9 @@ func _entrada(evento: InputEvent) -> bool:
 			if evento.is_action_pressed("pausa"):
 				pausar()
 				return true
+			if evento.is_action_pressed("hombro"):
+				Jugador.cambiar_hombro()
+				return true
 		PAUSA:
 			if hud.volumen_con(evento):
 				return true

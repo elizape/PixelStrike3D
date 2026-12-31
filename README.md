@@ -95,6 +95,7 @@ godot --headless --path . --export-release Linux exportar/PixelStrike3D.x86_64
 | W A S D / mouse | Moverse / mirar |
 | Clic izquierdo o P | Disparar (se puede mantener) |
 | Clic derecho | Apuntar |
+| V | Pasar la cámara al otro hombro (también en la pausa y en Opciones) |
 | Espacio | Esquivar: por un momento nada te pega, y atravesar una bala carga energía |
 | E | Usar lo que tenés cerca; si no hay nada, el especial del personaje con la energía llena |
 | Enter o clic | Pasar los diálogos (Esc los salta) |
@@ -102,7 +103,7 @@ godot --headless --path . --export-release Linux exportar/PixelStrike3D.x86_64
 | Tab | Relevarse con otro del equipo (desde el capítulo 5) |
 | F | Dar una orden a un compañero, o la linterna |
 | Shift | Caminar despacio, sin hacer ruido |
-| M o Esc | Pausa y volúmenes (desde ahí, R reinicia o vuelve al punto de control, y T sale al menú) |
+| M o Esc | Pausa, volúmenes y lado de la cámara (desde ahí, R reinicia o vuelve al punto de control, y T sale al menú) |
 | F11 | Pantalla completa |
 
 ## Dónde está cada cosa
@@ -140,6 +141,11 @@ godot --headless --path . -s pruebas/audio.gd                              # exi
 godot --headless --path . --fixed-fps 60 -s pruebas/teclas.gd              # teclas y clics: menús, los dos modos y reintentar
 godot --headless --path . --fixed-fps 60 -s pruebas/tienda.gd              # compras, un arma por personaje y cristales
 godot --headless --path . --fixed-fps 60 -s pruebas/carrusel.gd            # selector de capítulos y porcentaje jugado
+godot --headless --path . --fixed-fps 60 -s pruebas/deteccion.gd           # a qué distancia y sobre qué ven los enemigos
+godot --headless --path . --fixed-fps 60 -s pruebas/estampida.gd           # los Zyraks de la estampida no desaparecen al final de la línea
+godot --headless --path . --fixed-fps 60 -s pruebas/esquive.gd             # la vuelta carnero, con cada personaje
+godot --headless --path . --fixed-fps 60 -s pruebas/formacion.gd           # cómo se ubican los personajes antes de cada diálogo
+godot --headless --path . --fixed-fps 60 -s pruebas/reanudar.gd            # la tecla que cierra un diálogo no esquiva ni dispara
 ```
 
 `pruebas/vitrina.gd`, `pruebas/vista_tienda.gd`, `pruebas/retratos.gd` y `pruebas/cine.gd` sacan fotos de los personajes, la tienda y la introducción; esas necesitan ventana. `pruebas/fotos_capitulos.gd` rehace las fotos de `imagenes/capitulos/` que usa el carrusel.

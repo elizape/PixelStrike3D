@@ -164,7 +164,9 @@ func _contar() -> void:
 	_guardar(numero + 1, 0)
 	if guardar:
 		nuevos = Ajustes.DESBLOQUEO.keys().filter(func(q): return Ajustes.DESBLOQUEO[q] > antes and Ajustes.DESBLOQUEO[q] <= numero + 1)
+	jugador.firme()
 	estado = VICTORIA
+	get_tree().paused = true                               # atrás del cartel no sigue nada
 	if nuevos:
 		sonido.sonar(["cosas/desbloqueo"], -3.0)
 	hud.t_estado = 0.0
@@ -344,6 +346,7 @@ func llegar(lugar: Vector3, radio := 5.0, texto := "") -> void:
 	marca = lugar
 	await hasta(func(): return jugador.global_position.distance_to(lugar) < radio)
 	marca = null
+	_llegada = [lugar, reloj]
 
 
 ## Conversación que frena la acción. `dichas`: pares [quién, texto].
@@ -351,6 +354,8 @@ func hablar(dichas: Array) -> void:
 	if _saltando or dichas.is_empty():
 		return
 	var antes := estado
+	if antes == JUGANDO and plano.is_empty():
+		_acomodar(dichas)
 	lineas = dichas.duplicate()
 	estado = DIALOGO
 	get_tree().paused = true
@@ -364,11 +369,103 @@ func hablar(dichas: Array) -> void:
 
 ## El jugador se da vuelta hacia alguien antes de hablarle, y ese alguien hacia el jugador.
 func mirarse(otro: Node3D) -> void:
+	_mirado = otro
 	var d := otro.global_position - jugador.global_position
 	jugador.modelo.rotation.y = atan2(-d.x, -d.z)
 	jugador.modelo.reset_physics_interpolation()
 	_modelo_de(otro).rotation.y = atan2(d.x, d.z)
 	_modelo_de(otro).reset_physics_interpolation()
+
+
+# ----------------------------------------------------------------------------
+# Antes de un diálogo cada uno va a su lugar, parado y mirando a quien corresponde
+# ----------------------------------------------------------------------------
+var _llegada := []                     # [lugar, cuándo]: el último punto al que hubo que llegar
+var _mirado: Node3D                    # con quién fue el último mirarse()
+
+
+## El jugador va al punto marcado (si recién llegó) y mira a quien le habla; los compañeros se paran a los costados.
+## Si solo habla el equipo, arma una ronda. A los que están puestos a propósito en la escena no se los mueve.
+func _acomodar(dichas: Array) -> void:
+	if not jugador.firme():
+		return
+	var suyos := aliados.filter(func(a): return not a.quieto and a.puesto == null)
+	var otro: Node3D = null                # con quién habla: el primero que no sea del equipo
+	for d: Array in dichas:
+		var q = actores.get(d[0])
+		if otro == null and is_instance_valid(q) and q != jugador and q not in suyos and q.is_visible_in_tree() and q.global_position.distance_to(jugador.global_position) < 25.0:
+			otro = q
+	var aca := jugador.global_position
+	if _llegada and reloj - _llegada[1] < 2.0 and _entra(aca, _llegada[0], otro):
+		aca = _llegada[0]
+	var piso = _piso(aca)
+	if piso != null:
+		aca = piso
+	var frente := Vector3.FORWARD.rotated(Vector3.UP, jugador.giro)
+	if otro:
+		var d := (otro.global_position - aca) * Vector3(1, 0, 1)
+		if d.length() > 0.1:
+			frente = d.normalized()
+		var falta := 1.8 + (float(otro.datos.radio) if otro is Enemigo else 0.0) - d.length()
+		if falta > 0.0 and _entra(aca, aca - frente * falta):       # ni encima del otro
+			aca = _piso(aca - frente * falta)
+		jugador.giro = atan2(-frente.x, -frente.z)
+	jugador.global_position = aca
+	jugador.reset_physics_interpolation()
+	var centro := otro.global_position if otro else aca + frente * 1.3
+	_encarar(jugador, centro)
+	if otro and (otro is Aliado or otro == _mirado) and _modelo_de(otro).postura == "":
+		_encarar(otro, aca)
+	var ocupados := [aca]
+	for a: Aliado in suyos:
+		a.velocity = Vector3.ZERO
+		a.modelo.parar()
+		for lugar: Array in ([[1.7, -0.5], [-1.7, -0.5], [2.6, -1.6], [-2.6, -1.6], [0.9, -1.8], [-0.9, -1.8]] if otro else [[1.7, 1.5], [-1.7, 1.5], [0.0, 2.7], [1.8, 0.0], [-1.8, 0.0], [0.9, -1.6]]):
+			var p: Vector3 = aca + frente.cross(Vector3.UP) * lugar[0] + frente * lugar[1]
+			if ocupados.all(func(o): return Vector2(o.x - p.x, o.z - p.z).length() > 1.1) and _entra(aca, p, a):
+				a.global_position = _piso(p)
+				break
+		ocupados.append(a.global_position)
+		a.reset_physics_interpolation()
+		_encarar(a, centro)
+
+
+func _encarar(quien: Node3D, punto: Vector3) -> void:
+	var d := punto - quien.global_position
+	if Vector2(d.x, d.z).length() < 0.1:
+		return
+	var m := _modelo_de(quien)
+	m.global_rotation.y = atan2(-d.x, -d.z)
+	m.reset_physics_interpolation()
+
+
+## El suelo debajo de un punto, o null si no hay.
+func _piso(p: Vector3) -> Variant:
+	var choque := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.9, p + Vector3.DOWN * 6.0, Bala.MUNDO))
+	return choque.position + Vector3.UP * 0.02 if choque else null
+
+
+## Si alguien parado en `desde` puede pasar a `p`: mismo nivel, sin paredes en el medio, sin nada ni nadie ahí.
+func _entra(desde: Vector3, p: Vector3, salvo: Node3D = null) -> bool:
+	var piso = _piso(p)
+	var base = _piso(desde)
+	if piso == null or base == null or absf(piso.y - base.y) > 0.7:
+		return false
+	var espacio := get_world_3d().direct_space_state
+	if espacio.intersect_ray(PhysicsRayQueryParameters3D.create(base + Vector3.UP * 1.1, piso + Vector3.UP * 1.1, Bala.MUNDO)):
+		return false
+	var cuerpo := PhysicsShapeQueryParameters3D.new()
+	cuerpo.shape = CapsuleShape3D.new()
+	cuerpo.shape.radius = 0.4
+	cuerpo.shape.height = 1.6
+	cuerpo.transform.origin = piso + Vector3.UP * 1.15
+	cuerpo.collision_mask = Bala.MUNDO
+	if espacio.intersect_shape(cuerpo, 1):
+		return false
+	for q in actores.values():
+		if is_instance_valid(q) and q != salvo and not (q in aliados and not q.quieto and q.puesto == null) and q.is_visible_in_tree() and q.global_position.distance_to(piso) < 1.2:
+			return false
+	return true
 
 
 ## Mensaje corto por radio, sin frenar la acción.
@@ -434,6 +531,7 @@ func relevar(a := "") -> bool:
 	jugador.energia = reserva[nuevo][1]
 	jugador.linterna.visible = viejo.linterna.visible
 	jugador.bot = viejo.bot
+	jugador._cuadro = viejo._cuadro         # sin esto habría que soltar el gatillo en cada relevo
 	reserva.erase(nuevo)
 	Efectos.onda(mundo, jugador.global_position + Vector3.UP * 0.3, jugador.datos.color, 3.0)
 	sonido.sonar(["cosas/relevo"], -5.0)
@@ -838,6 +936,7 @@ func usar_todos(cuales: Array, texto: String) -> void:
 
 
 ## Zyraks que cruzan corriendo por filas marcadas. `filas`: [[desde, hasta]…]; siempre queda una libre.
+## Los que terminan la fila se quedan a pelear; con varios sueltos, la jauría espera a que caiga alguno.
 func estampida(segundos: float, filas: Array, cada := 0.85) -> void:
 	var fin := reloj + segundos
 	while reloj < fin:
@@ -845,13 +944,17 @@ func estampida(segundos: float, filas: Array, cada := 0.85) -> void:
 		var orden := range(filas.size())
 		orden.shuffle()
 		for i: int in orden:
-			if i == libre or reloj > fin:
+			if i == libre or reloj > fin or _zyraks_sueltos() >= Ajustes.ESTAMPIDA_SUELTOS:
 				continue
 			var e := Enemigo.crear(self, "zyrak", filas[i][0], escala)
 			e.largar(filas[i][1])
 			await esperar(cada * 0.35)
 		await esperar(cada)
 	await esperar(1.5)
+
+
+func _zyraks_sueltos() -> int:
+	return enemigos().filter(func(e): return e.tipo == "zyrak" and not e.carrera and not e.dormido).size()
 
 
 ## En el espacio: tandas de cazas y asteroides que vienen de frente. `tandas`: [[tipos, cada cuánto]…]

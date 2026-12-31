@@ -42,7 +42,7 @@ var _tono := randf_range(0.92, 1.1)      # cada uno tiene su voz
 var _t_grito := 0.0
 var _t_grunido := randf_range(2.0, 7.0)
 var _paso := 1.0
-var carrera := false                    # Zyrak de una estampida: corre derecho y se va
+var carrera := false                    # Zyrak de una estampida: corre derecho y después sale a buscar al jugador
 
 
 static func crear(en: Juego, que: String, lugar: Vector3, escala: Dictionary) -> Enemigo:
@@ -130,7 +130,7 @@ func _physics_process(dt: float) -> void:
 	var frente := al_jugador / maxf(dist, 0.01)
 	_t_contacto -= dt
 	if dormido:
-		if dist < datos.get("vista", 24.0) and _ve_al_jugador():
+		if dist < datos.get("vista", Ajustes.VISTA) and (_ve_al_jugador() or _lo_ve_asomado()):
 			dormido = false
 		if tipo != "gargola":
 			modelo.animar(dt, 0.0, 1.0)
@@ -286,7 +286,7 @@ func _caza(dt: float) -> Vector3:
 	return Vector3(sin(_t_lado * 1.7 + _distancia) * 6.0, cos(_t_lado * 1.3 + _distancia) * 4.0, datos.velocidad if absf(a.z) < 45.0 or a.z < 0.0 else datos.velocidad * 1.6)
 
 
-## En una estampida: marca la línea, la recorre entera y desaparece.
+## En una estampida: marca la línea, la recorre entera, se cansa y sigue como cualquier Zyrak.
 func _correr_de_largo(dt: float) -> Vector3:
 	_t_estado -= dt
 	if _estado == MARCA:
@@ -296,7 +296,12 @@ func _correr_de_largo(dt: float) -> Vector3:
 			_t_estado = _linea.mesh.size.z / datos.velocidad if is_instance_valid(_linea) else 1.0
 		return Vector3.ZERO
 	if _t_estado <= 0.0:
-		juego.enemigo_perdido(self)
+		carrera = false
+		_estado = CANSADO
+		_t_estado = 1.2
+		if is_instance_valid(_linea):
+			_linea.queue_free()
+		return Vector3.ZERO
 	return _embestida * datos.velocidad
 
 
@@ -343,6 +348,13 @@ func _jefe(_dt: float, _dist: float, _frente: Vector3) -> Vector3:
 func _ve_al_jugador() -> bool:
 	var rayo := PhysicsRayQueryParameters3D.create(centro() + Vector3.UP * 0.2,
 		juego.jugador.global_position + Vector3.UP * 1.0, Bala.MUNDO)
+	return get_world_3d().direct_space_state.intersect_ray(rayo).is_empty()
+
+
+## De los ojos a la cabeza: un barril o un auto bajo tapa el tiro, pero no alcanza para esconderse.
+func _lo_ve_asomado() -> bool:
+	var rayo := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * datos.alto * 0.9,
+		juego.jugador.global_position + Vector3.UP * 1.6, Bala.MUNDO)
 	return get_world_3d().direct_space_state.intersect_ray(rayo).is_empty()
 
 

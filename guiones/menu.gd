@@ -3,7 +3,7 @@ extends Node3D
 ## Menú principal, con el cruce de Nova Baires de fondo y el personaje elegido adelante.
 
 const PERSONAJES := ["byte", "jade", "kratos", "bellum", "ferox"]
-const CONTROLES := [["W A S D", "moverse"], ["Mouse", "mirar"], ["Clic izquierdo o P", "disparar"], ["Clic derecho", "apuntar"],
+const CONTROLES := [["W A S D", "moverse"], ["Mouse", "mirar"], ["Clic izquierdo o P", "disparar"], ["Clic derecho", "apuntar"], ["V", "pasar la cámara al otro hombro"],
 	["Espacio", "esquivar"], ["E", "usar lo que está cerca / habilidad especial"], ["Q", "gancho, cuando se marca una argolla"], ["TAB", "relevarse con otro del equipo"],
 	["F", "dar una orden / linterna"], ["SHIFT", "caminar despacio, sin ruido"], ["M o Esc", "pausa"], ["F11", "pantalla completa"]]
 
@@ -114,7 +114,7 @@ static func disponible(quien: String) -> bool:
 
 func opciones() -> Array:
 	match pagina:
-		"inicio": return ["MODO HISTORIA", "MODO ARCADE", "TIENDA", "CONTROLES", "SONIDO", "SALIR"]
+		"inicio": return ["MODO HISTORIA", "MODO ARCADE", "TIENDA", "CONTROLES", "OPCIONES", "SALIR"]
 		"tienda":
 			var lista := ["ARMA DEL PERSONAJE" + ("   [EQUIPADA]" if _equipada() == "" else "")]
 			for k: String in Ajustes.ARMAS:
@@ -409,12 +409,12 @@ class Lienzo extends Hud:
 		if menu.pagina == "controles":
 			_panel(Rect2(100, 330, 900, 480), CIAN)
 			for i in CONTROLES.size():
-				_texto(CONTROLES[i][0], 21, DORADO, Vector2(135, 372 + i * 37), HORIZONTAL_ALIGNMENT_LEFT)
-				_texto(CONTROLES[i][1], 21, Color.WHITE, Vector2(420, 372 + i * 37), HORIZONTAL_ALIGNMENT_LEFT)
+				_texto(CONTROLES[i][0], 21, DORADO, Vector2(135, 370 + i * 35), HORIZONTAL_ALIGNMENT_LEFT)
+				_texto(CONTROLES[i][1], 21, Color.WHITE, Vector2(420, 370 + i * 35), HORIZONTAL_ALIGNMENT_LEFT)
 			_texto("Enter: volver", 22, ENERGIA, Vector2(110, 850), HORIZONTAL_ALIGNMENT_LEFT)
 			return
 		if menu.pagina == "sonido":
-			_panel(Rect2(100, 350, 680, 370), CIAN)
+			_panel(Rect2(100, 350, 680, 420), CIAN)
 			_dibujar_volumenes(Vector2(140, 385))
 			_texto("Enter: volver", 22, ENERGIA, Vector2(110, 850), HORIZONTAL_ALIGNMENT_LEFT)
 			return

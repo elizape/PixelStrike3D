@@ -12,6 +12,8 @@ const POSTURAS := {
 	firme = {brazo_d = Vector3(0.05, 0, 0.12), brazo_i = Vector3(0.05, 0, -0.12), baja = 0.0, acuesta = 0.0},
 	sentado = {brazo_d = Vector3(0.75, -0.1, 0.15), brazo_i = Vector3(0.75, 0.1, -0.15), pierna_d = Vector3(1.25, -0.22, 0), pierna_i = Vector3(1.25, 0.22, 0),
 		cabeza = Vector3(-0.12, 0, 0), baja = 0.0, acuesta = 0.0},
+	reposera = {brazo_d = Vector3(0.45, 0, 0.2), brazo_i = Vector3(0.45, 0, -0.2), pierna_d = Vector3(1.2, -0.12, 0), pierna_i = Vector3(1.2, 0.12, 0),
+		cabeza = Vector3(-0.22, 0, 0), baja = 0.0, acuesta = 0.38},
 	rodilla = {brazo_d = Vector3(0.5, 0.3, 0), brazo_i = Vector3(0.15, 0, -0.15), pierna_d = Vector3(0.95, 0, 0), pierna_i = Vector3(-1.2, 0, 0),
 		cabeza = Vector3(-0.15, 0, 0), baja = 0.3, acuesta = 0.0},
 	colgado = {brazo_d = Vector3(2.85, 0, 0.12), brazo_i = Vector3(2.85, 0, -0.12), pierna_d = Vector3(0.12, 0, 0), pierna_i = Vector3(-0.1, 0, 0),
@@ -34,6 +36,8 @@ var postura := ""
 var peso := 1.0                         # cuánto de la postura: baja a 0 para levantarse
 var habla := false                      # mueve la cabeza y una mano
 var sin_arma := false
+var ovillo := 0.0                        # 1 = hecho una bola, en la vuelta carnero
+var _rodando := false
 var _t_habla := 0.0
 var _brazos := []
 var _destello := 0.0
@@ -168,10 +172,75 @@ func animar(dt: float, velocidad: float, maxima: float) -> void:
 			piezas.cola2.rotation.y = sin(fase * 0.5 - 0.8) * 0.4
 	if _brazos and (postura or habla):
 		_posar(dt)
+	if _rodando or ovillo > 0.0:
+		_ovillarse(dt)
 	if _destello > 0.0:
 		_destello -= dt
 		if _destello <= 0.0:
 			_cubrir(null)
+
+
+## Lo deja quieto y derecho en el acto, haya estado corriendo, apuntando o rodando.
+func parar() -> void:
+	if postura:
+		return
+	_rodando = false
+	ovillo = 0.0
+	andar = 0.0
+	retroceso = 0.0
+	inclinacion = 0.0
+	eje.rotation = Vector3.ZERO
+	if _brazos:
+		poner_postura("")
+	animar(0.0, 0.0, 1.0)
+
+
+## La caja que ocupa el cuerpo tal como está puesto, desde el eje.
+func _medir() -> AABB:
+	var cuerpo := AABB()
+	for cual in ["torso", "cabeza", "brazo_d", "brazo_i", "pierna_d", "pierna_i"]:
+		var p: MeshInstance3D = piezas[cual]
+		var t: Transform3D = p.transform if p.get_parent() == eje else piezas.torso.transform * p.transform
+		var caja: AABB = Transform3D(eje.basis, Vector3.ZERO) * t * p.mesh.get_aabb()
+		cuerpo = caja if cual == "torso" else cuerpo.merge(caja)
+	return cuerpo
+
+
+## Se sienta con el cuerpo apoyado a esa altura (la de arriba del asiento).
+func sentar(altura: float, cual := "reposera") -> void:
+	poner_postura(cual)
+	animar(0.0, 0.0, 1.0)
+	position.y = altura - (eje.position.y + _medir().position.y) * scale.y
+
+
+## Vuelta carnero: `k` va de 0 a 1. Se llama en cada cuadro, antes de animar().
+func rodar(k: float) -> void:
+	_rodando = true
+	k = clampf(k, 0.0, 1.0)
+	eje.rotation.x = -TAU * lerpf(k, smoothstep(0.0, 1.0, k), 0.4)      # arranca despacio, mientras se agacha
+
+
+## Mentón al pecho, rodillas recogidas y el arma abrazada. Lo más bajo del cuerpo siempre toca el piso.
+func _ovillarse(dt: float) -> void:
+	ovillo = move_toward(ovillo, 1.0 if _rodando else 0.0, dt * (14.0 if _rodando else 7.0))
+	_rodando = false
+	if not _brazos or postura:
+		return
+	var o := smoothstep(0.0, 1.0, ovillo)
+	piezas.torso.position.y = 12 * CUBO - 0.95
+	piezas.torso.rotation = piezas.torso.rotation.lerp(Vector3(-0.95, 0, 0), o)
+	piezas.cabeza.rotation.x = lerpf(piezas.cabeza.rotation.x, -0.75, o)
+	piezas.pierna_d.rotation.x = lerpf(piezas.pierna_d.rotation.x, 1.75, o)
+	piezas.pierna_i.rotation.x = lerpf(piezas.pierna_i.rotation.x, 1.75, o)
+	for i in 2:
+		var brazo: Node3D = piezas[["brazo_d", "brazo_i"][i]]
+		var suelto := Vector3(brazo.rotation.x if sin_arma or tipo in CIVILES else _brazos[i].x, _brazos[i].y, _brazos[i].z)
+		brazo.rotation = suelto.lerp(Vector3(0.9, 0.3 - 0.6 * i, 0), o)
+	piezas.arma.position.z = lerpf(piezas.arma.position.z, -3.0 * CUBO, o)
+	piezas.arma.scale = Vector3.ONE * lerpf(1.0, 0.35, o)      # que no atraviese el piso
+	var cuerpo := _medir()
+	eje.position.y = lerpf(0.95, -cuerpo.position.y, minf(1.0, ovillo * 3.0))
+	eje.position.z = -cuerpo.get_center().z * o             # gira sobre el centro de la bola
 
 
 func poner_postura(cual: String, con_arma := false) -> void:
@@ -179,6 +248,9 @@ func poner_postura(cual: String, con_arma := false) -> void:
 		return
 	postura = cual
 	peso = 1.0
+	ovillo = 0.0
+	eje.position.z = 0.0
+	piezas.arma.scale = Vector3.ONE
 	piezas.arma.visible = (con_arma or cual == "") and tipo not in CIVILES and not sin_arma
 	if cual == "":
 		eje.position.y = 0.95
@@ -262,7 +334,7 @@ func _posar(dt: float) -> void:
 	if habla:
 		piezas.cabeza.rotation.x += sin(_t_habla * 7.0) * 0.05
 		piezas.cabeza.rotation.y = sin(_t_habla * 2.3) * 0.12
-		if postura in ["firme", "sentado"] or tipo in CIVILES:
+		if postura in ["firme", "sentado", "reposera"] or tipo in CIVILES:
 			piezas.brazo_d.rotation.x += (0.6 + sin(_t_habla * 4.0) * 0.25) * minf(1.0, _t_habla * 3.0)
 	else:
 		piezas.cabeza.rotation.y = 0.0

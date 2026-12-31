@@ -4,6 +4,7 @@ extends Escenario
 ## Se va de sur (z alta) a norte.
 
 const REPOSERAS := Vector3(-10, 0.05, 92)
+const ASIENTO := 0.47                    # la altura a la que se sienta alguien en una reposera
 const CANCHA := Vector3(8, 0.05, 96)
 const CHURROS := Vector3(20, 0.05, 78)
 const CASTILLO := Vector3(-16, 0.05, 78)

@@ -74,6 +74,8 @@ const CAMPO_VISUAL := 70.0
 const CAMPO_APUNTANDO := 48.0
 
 # --- Enemigos (vida, daño y XP del juego 2D) ---
+const ESTAMPIDA_SUELTOS := 4        # con tantos Zyraks sueltos, la estampida no larga más
+const VISTA := 32.0                # m a los que un enemigo apostado ve al jugador (salvo que tenga su propia `vista`)
 const ENEMIGOS := {
 	raptor = {vida = 20.0, danio = 10.0, contacto = 10.0, velocidad = 3.4, cadencia = 2.1, bala = 17.0,
 		xp = 25, color = Color8(255, 105, 180), radio = 0.55, alto = 2.1},
@@ -158,7 +160,7 @@ const JEFES := {
 const TECLAS := {
 	adelante = KEY_W, atras = KEY_S, izquierda = KEY_A, derecha = KEY_D,
 	disparar = KEY_P, esquivar = KEY_SPACE, especial = KEY_E, pausa = KEY_M, reiniciar = KEY_R, salir = KEY_T,
-	relevar = KEY_TAB, linterna = KEY_F, gancho = KEY_Q, despacio = KEY_SHIFT,
+	relevar = KEY_TAB, linterna = KEY_F, gancho = KEY_Q, despacio = KEY_SHIFT, hombro = KEY_V,
 	arriba = KEY_UP, abajo = KEY_DOWN,
 }
 
